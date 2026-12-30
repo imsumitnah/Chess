@@ -94,6 +94,13 @@
   #moves span { background: #1f1d1b; text-align: center; color: #777; }
   #moves button.on { background: #05203a; color: #fff; font-weight: 700; }
   #result { text-align: center; font-style: italic; padding: 14px 8px; border-top: 1px solid #333; }
+  .badge { position: absolute; top: 2%; left: 2%; z-index: 2; width: 46%; aspect-ratio: 1; border-radius: 50%; color: #fff; pointer-events: none;
+    display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: clamp(9px, 2.6vw, 17px); box-shadow: 0 1px 4px #0008; }
+  .badge.brilliant, #insight.brilliant { background: #1baca6; }
+  .badge.blunder, #insight.blunder { background: #ca3431; }
+  #insight { color: #fff; font-weight: 700; text-align: center; padding: 10px; }
+  .mark { font-style: normal; font-weight: 900; margin-left: 6px; }
+  .mark.brilliant { color: #27c9c2; } .mark.blunder { color: #ff5a52; }
   #controls { background: #262421e6; }
   .icons { display: flex; justify-content: center; gap: 20px; }
   .icons button { width: 84px; height: 64px; font-size: 2rem; }
@@ -176,7 +183,8 @@
       <button id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zM4 11h16v2H4zM4 16h16v2H4z"/></svg></button>
     </div>
     <div id="sheet">
-      <div id="menu" class="hidden"><button id="flip">Flip board</button><button id="leave">Home</button></div>
+      <div id="menu" class="hidden"><button id="flip">Flip board</button><button id="soundBtn"></button><button id="reviewBtn"></button><button id="leave">Home</button></div>
+      <div id="insight" class="hidden" role="status"></div>
       <div id="moves"></div>
       <div id="result"></div>
     </div>
@@ -197,6 +205,102 @@
 
 <div id="promo" class="hidden"><div></div></div>
 <div id="error" role="alert"></div>
+
+<!-- Move review engine. It runs in the background so the board never freezes. -->
+<script type="text/js-worker" id="engine">
+const VALUE = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+const MATE = 100000;
+
+function evaluate(s) { // score for the side to move
+  let score = 0, heavy = 0;
+  for (const p of s.board) if (p && !'pPkK'.includes(p)) heavy += VALUE[p.toLowerCase()];
+  for (let i = 0; i < 64; i++) {
+    const p = s.board[i];
+    if (!p) continue;
+    const t = p.toLowerCase(), white = p !== t, r = Math.floor(i / 8), c = i % 8;
+    const centre = 7 - Math.abs(3.5 - r) - Math.abs(3.5 - c), advance = white ? 6 - r : r - 1;
+    let v = VALUE[t];
+    if (t === 'p') v += advance * (heavy < 2600 ? 14 : 4) + (c > 1 && c < 6 ? advance * 4 : 0);
+    else if (t === 'n') v += centre * 8 - 24;
+    else if (t === 'b' || t === 'q') v += centre * (t === 'b' ? 5 : 2) - 8;
+    else if (t === 'r') v += advance === 5 ? 20 : 0;
+    else v += heavy < 2600 ? centre * 8 : -centre * 8 + ((white ? r === 7 : r === 0) && (c < 3 || c > 5) ? 35 : 0);
+    score += (white === (s.turn === 'w')) ? v : -v;
+  }
+  return score;
+}
+
+const worth = (s, m) => (m.enPassant ? 100 : s.board[m.to] ? VALUE[s.board[m.to].toLowerCase()] : 0);
+const order = (s, moves) => moves.sort((a, b) => rank(s, b) - rank(s, a));
+const rank = (s, m) => (worth(s, m) ? worth(s, m) * 10 - VALUE[s.board[m.from].toLowerCase()] / 10 : 0) + (m.promo === 'q' ? 8000 : 0);
+
+// Keep following captures so a half-finished trade is not judged.
+function quiet(s, alpha, beta, ply, depth) {
+  const check = Rules.inCheck(s, s.turn);
+  const moves = Rules.legal(s);
+  if (!moves.length) return check ? -MATE + ply : 0;
+  if (!check || depth <= -6) {
+    const stand = evaluate(s);
+    if (stand >= beta || depth <= -6) return stand;
+    if (stand > alpha) alpha = stand;
+  }
+  for (const m of order(s, check && depth > -2 ? moves : moves.filter(m => worth(s, m) || m.promo === 'q'))) {
+    const score = -quiet(Rules.apply(s, m), -beta, -alpha, ply + 1, depth - 1);
+    if (score >= beta) return score;
+    if (score > alpha) alpha = score;
+  }
+  return alpha;
+}
+
+function search(s, depth, alpha, beta, ply) {
+  if (ply < 6 && Rules.inCheck(s, s.turn)) depth++; // follow checks further
+  if (depth <= 0) return quiet(s, alpha, beta, ply, 0);
+  const moves = Rules.legal(s);
+  if (!moves.length) return Rules.inCheck(s, s.turn) ? -MATE + ply : 0;
+  for (const m of order(s, moves)) {
+    const score = -search(Rules.apply(s, m), depth - 1, -beta, -alpha, ply + 1);
+    if (score >= beta) return score;
+    if (score > alpha) alpha = score;
+  }
+  return alpha;
+}
+
+// What the side to move gains by trading everything off on one square.
+function exchange(s, square) {
+  const takes = Rules.legal(s).filter(m => m.to === square)
+    .sort((a, b) => (VALUE[s.board[a.from].toLowerCase()] || 9999) - (VALUE[s.board[b.from].toLowerCase()] || 9999));
+  if (!takes.length) return 0;
+  return Math.max(0, worth(s, takes[0]) - exchange(Rules.apply(s, takes[0]), square));
+}
+
+const chance = score => 1 / (1 + Math.pow(10, -score / 400)); // winning chance, 0 to 1
+
+function judge(fen, from, to, promo) {
+  const s = Rules.parse(fen), moves = Rules.legal(s);
+  const played = moves.find(m => Rules.name(m.from) === from && Rules.name(m.to) === to && (!m.promo || m.promo === promo));
+  if (!played || moves.length < 2) return null;
+  const depth = 3, next = Rules.apply(s, played);
+  const got = -search(next, depth - 1, -Infinity, Infinity, 1);
+  let best = got;
+  for (const m of order(s, moves)) {
+    if (m === played) continue;
+    const score = -search(Rules.apply(s, m), depth - 1, -Infinity, -best, 1);
+    if (score > best) best = score;
+  }
+  const loss = chance(best) - chance(got);
+  if (loss >= 0.2) return 'blunder';
+  // Brilliant: close to the best move, gives up a piece, and the position is still good.
+  const piece = s.board[played.from].toLowerCase();
+  if (loss <= 0.02 && piece !== 'p' && piece !== 'k' && got > -50 && evaluate(s) < 500 &&
+      exchange(next, played.to) - worth(s, played) >= 200) return 'brilliant';
+  return null;
+}
+
+if (typeof self !== 'undefined') self.onmessage = e => {
+  const { id, fen, from, to, promo } = e.data;
+  self.postMessage({ id, label: judge(fen, from, to, promo) });
+};
+</script>
 
 <script src="/rules.js"></script>
 <script>
@@ -269,6 +373,102 @@ $('create').onclick = async () => {
 };
 drawForm();
 
+/* ---- Sounds (made in the browser, so there are no audio files) ---- */
+let audio = null, soundOn = store.get('sound') !== 'off', reviewOn = store.get('review') !== 'off';
+document.addEventListener('pointerdown', () => { // phones only allow sound after a tap
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {}
+});
+
+// Each note: [pitch, start, length, shape, volume]
+const SOUNDS = {
+  move: [[330, 0, .07, 'triangle', .5]],
+  friend: [[247, 0, .08, 'triangle', .5]],
+  capture: [[180, 0, .09, 'square', .25], [110, .02, .1, 'triangle', .6]],
+  castle: [[300, 0, .06, 'triangle', .5], [300, .11, .06, 'triangle', .5]],
+  check: [[880, 0, .09, 'square', .2], [1175, .09, .14, 'square', .2]],
+  promote: [[523, 0, .09, 'sine', .4], [659, .08, .09, 'sine', .4], [1047, .16, .2, 'sine', .4]],
+  brilliant: [[784, 0, .12, 'sine', .35], [988, .09, .12, 'sine', .35], [1319, .18, .12, 'sine', .35], [1568, .27, .35, 'sine', .35]],
+  blunder: [[233, 0, .18, 'sawtooth', .22], [155, .18, .35, 'sawtooth', .22]],
+  start: [[440, 0, .1, 'sine', .4], [587, .12, .18, 'sine', .4]],
+  win: [[523, 0, .14, 'triangle', .5], [659, .14, .14, 'triangle', .5], [784, .28, .4, 'triangle', .5]],
+  lose: [[392, 0, .18, 'triangle', .5], [330, .18, .18, 'triangle', .5], [262, .36, .45, 'triangle', .5]],
+  draw: [[440, 0, .16, 'triangle', .45], [440, .22, .3, 'triangle', .45]],
+  lowtime: [[1000, 0, .06, 'square', .2], [1000, .12, .06, 'square', .2]]
+};
+function sound(name) {
+  if (!soundOn || !audio) return;
+  for (const [pitch, start, length, shape, volume] of SOUNDS[name]) {
+    const osc = audio.createOscillator(), gain = audio.createGain(), at = audio.currentTime + start;
+    osc.type = shape; osc.frequency.value = pitch;
+    gain.gain.setValueAtTime(volume, at);
+    gain.gain.exponentialRampToValueAtTime(.001, at + length);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(at); osc.stop(at + length);
+  }
+}
+
+function soundFor(old) {
+  if (old.game !== view.game || (!(old.joined.w && old.joined.b) && view.joined.w && view.joined.b)) return sound('start');
+  if (view.result && !old.result) {
+    return sound(!view.result.winner ? 'draw' : view.you && view.result.winner !== view.you ? 'lose' : 'win');
+  }
+  if (view.moves.length <= old.moves.length) return;
+  const san = view.moves[view.moves.length - 1];
+  const mine = view.you && view.you !== Rules.parse(view.fen).turn;
+  sound(san.includes('+') ? 'check' : san.includes('=') ? 'promote' : san.startsWith('O-O') ? 'castle'
+    : san.includes('x') ? 'capture' : mine ? 'move' : 'friend');
+}
+
+/* ---- Move review ---- */
+const MARK = { brilliant: '!!', blunder: '??' };
+let labels = {}, reviewing = null, worker = null;
+try {
+  const code = 'importScripts("' + location.origin + '/rules.js");' + $('engine').textContent;
+  worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+  worker.onmessage = e => {
+    const { id, label } = e.data;
+    const job = reviewing;
+    reviewing = null;
+    if (!view || !job || job.id !== id || id.split(':').slice(0, 2).join(':') !== room + ':' + view.game) return review();
+    labels[id] = label;
+    // Announce only a move that was just played, not old ones being caught up on.
+    if (label && reviewOn && job.ply === view.moves.length && Date.now() - job.asked < 15000) sound(label);
+    render();
+    review();
+  };
+} catch {}
+
+const labelId = n => room + ':' + view.game + ':' + n;
+
+// Rate the oldest move that has not been rated yet, one at a time.
+function review() {
+  if (!worker || !view || reviewing || !reviewOn) return;
+  for (let n = 1; n <= view.moves.length; n++) {
+    const id = labelId(n);
+    if (id in labels) continue;
+    const [from, to] = view.history[n].last;
+    const promo = (view.moves[n - 1].split('=')[1] || '')[0];
+    reviewing = { id, ply: n, asked: Date.now() };
+    worker.postMessage({ id, fen: view.history[n - 1].fen, from, to, promo: promo && promo.toLowerCase() });
+    return;
+  }
+}
+
+const labelAt = n => reviewOn && n ? labels[labelId(n)] : null;
+
+function summary() {
+  const parts = ['w', 'b'].map((c, side) => {
+    let brilliant = 0, blunder = 0;
+    view.moves.forEach((_, i) => {
+      if (i % 2 !== side) return;
+      if (labelAt(i + 1) === 'brilliant') brilliant++;
+      if (labelAt(i + 1) === 'blunder') blunder++;
+    });
+    return COLOR[c] + ': ' + brilliant + ' brilliant, ' + blunder + ' blunder' + (blunder === 1 ? '' : 's');
+  });
+  return parts.join(' · ');
+}
+
 /* ---- Connection ---- */
 function enter(data) {
   room = data.room; token = data.token; view = null;
@@ -289,10 +489,12 @@ function apply(data) {
   const same = old && ['game', 'you', 'fen', 'moves', 'result', 'drawOffer', 'rematch', 'joined', 'online']
     .every(k => JSON.stringify(old[k]) === JSON.stringify(view[k]));
   if (same) return tick(); // only the clocks moved, so leave the board alone
+  if (old) soundFor(old);
   const fresh = !old || old.game !== view.game;
   if (fresh) flipped = false;
   if (fresh || old.fen !== view.fen) { selected = null; ply = view.moves.length; $('promo').classList.add('hidden'); }
   render();
+  review();
 }
 
 async function poll(mine) {
@@ -391,6 +593,13 @@ function drawBoard() {
     if (i === checked) el.classList.add('check');
     if (targets.includes(square)) { el.classList.add('hint'); if (p) el.classList.add('cap'); }
     if (p) el.appendChild(piece(p));
+    const mark = labelAt(ply);
+    if (mark && last[1] === square) {
+      const badge = document.createElement('span');
+      badge.className = 'badge ' + mark;
+      badge.textContent = MARK[mark];
+      el.appendChild(badge);
+    }
     const label = (cls, text) => { const s = document.createElement('span'); s.className = 'coord ' + cls; s.textContent = text; el.appendChild(s); };
     if (n % 8 === 7) label('r', square[1]);
     if (n >= 56) label('f', square[0]);
@@ -447,12 +656,25 @@ function render() {
   $('result').classList.toggle('hidden', !over);
   if (over) $('result').textContent = resultText(view.result);
 
+  const shownMark = labelAt(ply);
+  $('insight').className = shownMark || 'hidden';
+  if (shownMark) $('insight').textContent = MARK[shownMark] + '  ' + view.moves[ply - 1] +
+    (shownMark === 'brilliant' ? ' is a brilliant move!' : ' is a blunder');
+  if (over && reviewOn && view.moves.length) $('result').append(document.createElement('br'), summary());
+
   const list = $('moves');
   list.innerHTML = '';
   view.moves.forEach((san, i) => {
     if (i % 2 === 0) { const n = document.createElement('span'); n.textContent = i / 2 + 1; list.appendChild(n); }
     const b = document.createElement('button');
     b.textContent = san;
+    const mark = labelAt(i + 1);
+    if (mark) {
+      const m = document.createElement('i');
+      m.className = 'mark ' + mark;
+      m.textContent = MARK[mark];
+      b.appendChild(m);
+    }
     if (ply === i + 1) b.className = 'on';
     b.onclick = () => go(i + 1);
     list.appendChild(b);
@@ -487,7 +709,9 @@ function tick() {
     const el = $('clock' + pos).firstElementChild;
     el.textContent = view.tc.base ? clockText(ms) : '∞';
     el.classList.toggle('run', running);
-    el.classList.toggle('low', !!view.tc.base && ms < 10000);
+    const low = !!view.tc.base && ms < 10000 && !view.result;
+    if (low && running && color === view.you && !el.classList.contains('low')) sound('lowtime');
+    el.classList.toggle('low', low);
   }
   const waiting = view.firstMove !== null && view.you === state.turn;
   $('firstMove').classList.toggle('hidden', !waiting);
@@ -506,6 +730,16 @@ $('next').onclick = () => go(ply + 1);
 $('end').onclick = () => go(view.moves.length);
 $('menuBtn').onclick = () => $('menu').classList.toggle('hidden');
 $('flip').onclick = () => { flipped = !flipped; render(); };
+function drawToggles() {
+  $('soundBtn').textContent = 'Sound: ' + (soundOn ? 'on' : 'off');
+  $('reviewBtn').textContent = 'Review: ' + (reviewOn ? 'on' : 'off');
+}
+$('soundBtn').onclick = () => { soundOn = !soundOn; store.set('sound', soundOn ? 'on' : 'off'); drawToggles(); };
+$('reviewBtn').onclick = () => {
+  reviewOn = !reviewOn; store.set('review', reviewOn ? 'on' : 'off'); drawToggles();
+  if (view) { render(); review(); }
+};
+drawToggles();
 $('leave').onclick = $('newOpp').onclick = home;
 $('more').onclick = () => act('action', { room, token, type: 'moretime' });
 $('promo').onclick = e => { if (e.target === $('promo')) $('promo').classList.add('hidden'); };
