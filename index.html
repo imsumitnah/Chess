@@ -4,97 +4,223 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chess with a Friend</title>
+<!-- The "cburnett" chess pieces by Colin M.L. Burnett, as packaged with chessground (GPL). -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chessground@9.1.1/assets/chessground.cburnett.css">
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, sans-serif; background: #1f2320; color: #ecebe4; min-height: 100vh; }
-  main { max-width: 520px; margin: 0 auto; padding: 14px 10px 30px; }
-  h1 { font-size: 1.35rem; margin: 4px 0 14px; text-align: center; }
-  button, input { font: inherit; border-radius: 8px; border: 0; padding: 11px 14px; }
-  button { background: #4b5248; color: #fff; cursor: pointer; }
-  button.main { background: #6d9b47; font-weight: 600; }
-  input { background: #fff; color: #111; text-transform: uppercase; min-width: 0; }
-  .row { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
-  .row > * { flex: 1; }
+  body { margin: 0; min-height: 100vh; color: #bababa; font-family: "Noto Sans", system-ui, sans-serif;
+    background: radial-gradient(ellipse at 75% 20%, #2c4a5e, #121a22 55%, #0b0f12) fixed; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; }
+  button:disabled { opacity: .35; cursor: default; }
   .hidden { display: none !important; }
-  .bar { display: flex; justify-content: space-between; align-items: center; padding: 7px 2px; font-weight: 600; gap: 8px; }
-  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #777; margin-right: 6px; }
-  .dot.on { background: #7ed957; }
-  .taken { font-weight: 400; font-size: 1.1rem; letter-spacing: -2px; color: #cfcfc6; }
-  #board { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr);
-    width: 100%; aspect-ratio: 1; container-type: inline-size; user-select: none; touch-action: manipulation; }
-  .sq { position: relative; display: flex; align-items: center; justify-content: center; padding: 0; border: 0;
-    border-radius: 0; font-size: 10cqw; line-height: 1; min-width: 0; min-height: 0; font-family: "Segoe UI Symbol", "Noto Sans Symbols2", serif; }
-  .light { background: #ebecd0; } .dark { background: #739552; }
-  .sq.last { background-image: linear-gradient(#ffe60066, #ffe60066); }
-  .sq.sel { background-image: linear-gradient(#2e9bff88, #2e9bff88); }
-  .sq.check { background-image: radial-gradient(circle, #ff2a2a 30%, transparent 75%); }
-  .sq.hint::after { content: ""; position: absolute; width: 30%; height: 30%; border-radius: 50%; background: #0000004d; }
-  .sq.hint.cap::after { width: 90%; height: 90%; background: none; border: .8cqw solid #0000004d; }
-  .pw { color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 1px 2px #000; }
-  .pb { color: #111; text-shadow: 0 0 1px #fff8; }
-  .coord { position: absolute; font: 600 2.4cqw system-ui, sans-serif; color: #2f3d22; }
-  .coord.r { top: 2px; left: 3px; } .coord.f { bottom: 1px; right: 3px; }
-  #status { text-align: center; font-weight: 700; min-height: 1.5em; margin: 10px 0 2px; }
-  #error { text-align: center; color: #ff9b8a; min-height: 1.3em; }
-  #moves { background: #2c312d; border-radius: 8px; padding: 10px; max-height: 130px; overflow-y: auto; line-height: 1.7; font-size: .95rem; }
-  #moves span { display: inline-block; margin-right: 12px; }
-  #promo { position: fixed; inset: 0; background: #000a; display: flex; align-items: center; justify-content: center; z-index: 2; }
-  #promo div { display: flex; gap: 8px; background: #2c312d; padding: 14px; border-radius: 12px; }
-  #promo button { font-size: 2.6rem; width: 64px; height: 64px; padding: 0; background: #739552; }
-  p { line-height: 1.5; text-align: center; color: #c9cbc2; }
+  svg { fill: currentColor; }
+  piece { display: block; background-size: cover; pointer-events: none; }
+
+  /* Challenge a friend dialog */
+  #home { max-width: 640px; margin: 0 auto; padding: 14px 10px; }
+  .box { background: #161512eb; border-radius: 16px; overflow: hidden; box-shadow: 0 8px 30px #000a; }
+  .box h2 { margin: 0; padding: 24px 10px; text-align: center; font-weight: 400; font-size: 1.7rem; color: #ddd; background: #262421; }
+  .body { padding: 14px; }
+  .variant { background: #302e2c; border-radius: 10px; padding: 13px 16px; color: #ddd; }
+  .variant small { margin-left: 10px; color: #aaa; }
+  .tabs { display: flex; margin: 14px 0; border-bottom: 1px solid #333; }
+  .tabs button { flex: 1; padding: 10px; border-bottom: 3px solid transparent; }
+  .tabs button.on { color: #759900; border-color: #759900; }
+  .values { text-align: center; margin: 12px 0; }
+  .values b { display: inline-block; min-width: 44px; background: #4e7a1c; color: #fff; border-radius: 6px; padding: 7px; margin: 0 5px; }
+  .sliders { display: flex; gap: 24px; }
+  input[type=range] { flex: 1; min-width: 0; accent-color: #777; }
+  .presets { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 14px; }
+  .presets button { background: #262421; border-radius: 6px; padding: 8px 0; }
+  .presets button.on { background: #629924; color: #fff; }
+  .body h3 { text-align: center; font-size: 1rem; margin: 18px 0 10px; color: #ddd; }
+  .sides { display: flex; background: #262421; border-radius: 10px; }
+  .sides button { flex: 1; padding: 14px 4px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .sides button.on { background: #629924; color: #fff; }
+  .kingicon { position: relative; width: 46px; height: 46px; }
+  .kingicon piece { position: absolute; inset: 0; }
+  .kingicon .half { clip-path: inset(0 0 0 50%); }
+  .foot { text-align: center; padding: 20px; border-top: 1px solid #333; }
+  .go { border: 2px solid #629924; border-radius: 10px; padding: 13px 40px; color: #ddd; font-size: 1.15rem; background: #6299241f; }
+
+  /* Waiting page */
+  #wait { max-width: 800px; margin: 0 auto; padding: 14px; }
+  #wait h1 { font-size: 2.2rem; margin: 8px 0 30px; padding-left: 0; color: #ccc; }
+  .card { display: flex; align-items: center; gap: 24px; border: 1px solid #629924; border-radius: 14px; padding: 26px; background: #6299240d; }
+  .card svg { width: 76px; height: 90px; color: #629924; flex: none; }
+  .card .speed { font-size: 1.6rem; }
+  .card .tc { font-size: 1.5rem; font-weight: 700; color: #ddd; }
+  .card .side { margin-left: auto; text-align: right; color: #629924; font-weight: 700; font-size: 1.2rem; }
+  #share { display: flex; width: 100%; min-height: 200px; margin: 40px 0 30px; border-radius: 14px; background: #3692e7; color: #fff;
+    align-items: center; justify-content: center; gap: 18px; font-weight: 700; font-size: 1.35rem; }
+  #share svg { width: 50px; height: 50px; }
+  #cancel { display: block; margin: 0 auto; background: #c33; color: #fff; border-radius: 12px; padding: 15px 28px; font-weight: 700; }
+
+  /* Game */
+  #game { display: flex; flex-direction: column; gap: 0; max-width: 620px; margin: 0 auto; padding: 6px; }
+  #side { display: contents; }
+  #boardwrap { order: 3; width: 100%; }
+  #clockTop { order: 1; } #playerTop { order: 2; } #playerBottom { order: 4; } #clockBottom { order: 5; }
+  #firstMove { order: 6; } #controls { order: 7; } #nav { order: 8; } #sheet { order: 9; }
+  #board { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); width: 100%; aspect-ratio: 1;
+    border-radius: 8px; overflow: hidden; user-select: none; touch-action: manipulation; }
+  .sq { position: relative; min-width: 0; min-height: 0; }
+  .sq piece { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .light { background-color: #f0d9b5; } .dark { background-color: #b58863; }
+  .sq.last { background-image: linear-gradient(#9bc70069, #9bc70069); }
+  .sq.sel { background-image: linear-gradient(#14551e80, #14551e80); }
+  .sq.check { background-image: radial-gradient(ellipse, #f00 0%, #e70000 25%, #a9000000 75%); }
+  .sq.hint::after { content: ""; position: absolute; inset: 36%; border-radius: 50%; background: #14551e80; }
+  .sq.hint.cap::after { inset: 0; border-radius: 0; background: radial-gradient(transparent 0 69%, #14551e66 70%); }
+  .coord { position: absolute; font-size: clamp(9px, 2.4vw, 13px); font-weight: 700; z-index: 1; pointer-events: none; }
+  .coord.r { top: 1px; right: 3px; } .coord.f { bottom: 0; left: 5px; }
+  .light .coord { color: #946f51; } .dark .coord { color: #f0d9b5; }
+  .clock { display: flex; align-items: center; justify-content: space-between; }
+  .time { font-size: 3rem; letter-spacing: 5px; background: #161512d9; padding: 2px 22px; border-radius: 10px; font-variant-numeric: tabular-nums; }
+  .time.run { background: #38471f; color: #fff; }
+  .time.low { background: #6e1f1f; color: #fff; }
+  #more { background: #4b4947; border-radius: 6px; width: 38px; height: 38px; font-size: 1.8rem; font-weight: 700; line-height: 1; margin-right: 8px; }
+  .player { background: #161512d9; padding: 11px 18px; margin: 3px 0; border-radius: 8px; }
+  .dot { display: inline-block; width: 13px; height: 13px; border-radius: 50%; background: #555; margin-right: 12px; }
+  .dot.on { background: #629924; }
+  #nav { display: flex; background: #262421e6; }
+  #nav button { flex: 1; padding: 11px 0; }
+  #nav svg { width: 22px; height: 22px; vertical-align: middle; }
+  #menu { display: flex; flex-wrap: wrap; width: 100%; background: #262421; }
+  #menu button { flex: 1; padding: 11px; }
+  #sheet { background: #000000a6; min-height: 90px; }
+  #moves { display: grid; grid-template-columns: 18% 37% 37%; align-content: start; max-height: 180px; overflow-y: auto; }
+  #moves span, #moves button { padding: 6px 16px; text-align: left; }
+  #moves span { background: #1f1d1b; text-align: center; color: #777; }
+  #moves button.on { background: #05203a; color: #fff; font-weight: 700; }
+  #result { text-align: center; font-style: italic; padding: 14px 8px; border-top: 1px solid #333; }
+  #controls { background: #262421e6; }
+  .icons { display: flex; justify-content: center; gap: 20px; }
+  .icons button { width: 84px; height: 64px; font-size: 2rem; }
+  .icons button.confirm { background: #dc322f; color: #fff; }
+  .icons svg { width: 34px; height: 34px; vertical-align: middle; }
+  .big { display: block; width: calc(100% - 28px); margin: 8px 14px; padding: 16px; border-radius: 16px; }
+  #rematch { background: #3a3836; padding: 40px; }
+  #rematch.glow { background: #629924; color: #fff; }
+  #offer { text-align: center; padding: 8px; }
+  #offer button { margin: 0 14px; padding: 8px 14px; background: #3a3836; border-radius: 6px; }
+  #firstMove { background: #629924; color: #fff; text-align: center; padding: 11px; border-radius: 0 0 8px 8px; }
+
+  @media (min-width: 800px) and (orientation: landscape) {
+    #game { flex-direction: row; align-items: center; max-width: none; justify-content: center; gap: 26px; padding: 14px; }
+    #boardwrap { order: 0; width: min(calc(100vh - 28px), 64vw); flex: none; }
+    #side { display: flex; flex-direction: column; width: 420px; min-width: 0; flex: 0 1 420px; }
+    #side > * { order: 0; }
+    .player { margin: 0; border-radius: 0; }
+  }
+
+  #error { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #c33; color: #fff; padding: 10px 16px; border-radius: 8px; z-index: 5; }
+  #error:empty { display: none; }
+  #promo { position: fixed; inset: 0; background: #000b; display: flex; align-items: center; justify-content: center; z-index: 4; }
+  #promo div { display: flex; gap: 8px; }
+  #promo button { width: 76px; height: 76px; border-radius: 50%; background: #999; }
+  #promo piece { width: 100%; height: 100%; }
 </style>
 </head>
-<body>
-<main>
-  <h1>♜&#xFE0E; Chess with a Friend</h1>
+<body class="cg-wrap">
 
-  <section id="lobby">
-    <p>Create a game, then send the link to your friend.</p>
-    <div class="row"><button class="main" id="create">Create new game</button></div>
-    <p>or join with a code</p>
-    <div class="row"><input id="code" maxlength="6" placeholder="Game code" aria-label="Game code"><button id="join">Join</button></div>
-  </section>
+<section id="home">
+  <div class="box">
+    <h2>Challenge a friend</h2>
+    <div class="body">
+      <div class="variant">♛&#xFE0E; Standard <small>Standard rules of chess (FIDE)</small></div>
+      <div class="tabs"><button id="tabUnlimited">Unlimited</button><button id="tabReal" class="on">Real time</button></div>
+      <div id="timing">
+        <div class="values">Minutes per side <b id="baseVal"></b> + <b id="incVal"></b> Increment in seconds</div>
+        <div class="sliders">
+          <input type="range" id="base" aria-label="Minutes per side">
+          <input type="range" id="inc" aria-label="Increment in seconds">
+        </div>
+        <div class="presets" id="presets"></div>
+      </div>
+      <h3>Side</h3>
+      <div class="sides">
+        <button data-side="white"><span class="kingicon"><piece class="king white"></piece></span>White</button>
+        <button data-side="random" class="on"><span class="kingicon"><piece class="king white"></piece><piece class="king black half"></piece></span>Random side</button>
+        <button data-side="black"><span class="kingicon"><piece class="king black"></piece></span>Black</button>
+      </div>
+    </div>
+    <div class="foot"><button class="go" id="create">👤&#xFE0E; Challenge a friend</button></div>
+  </div>
+</section>
 
-  <section id="game" class="hidden">
-    <div class="row" id="invite">
-      <button class="main" id="share">Send invite link</button>
+<section id="wait" class="hidden">
+  <h1>Challenge</h1>
+  <div class="card">
+    <svg viewBox="0 0 24 24"><path d="M13 1c1 4-1 5-3 8C8 11 7 13 8 15c-2-1-2-3-2-4-2 2-3 4-3 6 0 4 4 6 9 6s9-3 9-8c0-4-2-6-4-8 0 2 0 3-2 3 1-4 0-7-2-9z"/></svg>
+    <div><div class="speed" id="speed"></div><div class="tc" id="tcText"></div></div>
+    <div class="side"><div id="sideText"></div>Casual</div>
+  </div>
+  <button id="share">
+    <svg viewBox="0 0 24 24"><path d="M18 2a4 4 0 0 0-3.9 4.9L8.9 9.8a4 4 0 1 0 0 4.4l5.2 2.9A4 4 0 1 0 15 15.4L9.9 12.500v-1L15 8.6A4 4 0 1 0 18 2zm0 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM6 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm12 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg>
+    TAP HERE TO SHARE
+  </button>
+  <button id="cancel">✖&#xFE0E; CANCEL</button>
+</section>
+
+<section id="game" class="hidden">
+  <div id="boardwrap"><div id="board"></div></div>
+  <div id="side">
+    <div class="clock" id="clockTop"><div class="time"></div><button id="more" title="Give 15 seconds">+</button></div>
+    <div class="player" id="playerTop"></div>
+    <div id="nav">
+      <button id="first" aria-label="First move"><svg viewBox="0 0 24 24"><path d="M4 5h2v14H4zM13 5v14l-7-7zM21 5v14l-8-7z"/></svg></button>
+      <button id="prev" aria-label="Previous move"><svg viewBox="0 0 24 24"><path d="M7 5h2v14H7zM18 5v14l-9-7z"/></svg></button>
+      <button id="next" aria-label="Next move"><svg viewBox="0 0 24 24"><path d="M15 5h2v14h-2zM6 5l9 7-9 7z"/></svg></button>
+      <button id="end" aria-label="Latest move"><svg viewBox="0 0 24 24"><path d="M18 5h2v14h-2zM3 5l8 7-8 7zM11 5l7 7-7 7z"/></svg></button>
+      <button id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zM4 11h16v2H4zM4 16h16v2H4z"/></svg></button>
     </div>
-    <div class="bar"><span id="topName"></span><span class="taken" id="topTaken"></span></div>
-    <div id="board"></div>
-    <div class="bar"><span id="bottomName"></span><span class="taken" id="bottomTaken"></span></div>
-    <div id="status" role="status"></div>
-    <div class="row hidden" id="offer">
-      <button class="main" data-act="draw">Accept draw</button><button data-act="decline">Decline</button>
+    <div id="sheet">
+      <div id="menu" class="hidden"><button id="flip">Flip board</button><button id="leave">Home</button></div>
+      <div id="moves"></div>
+      <div id="result"></div>
     </div>
-    <div class="row" id="controls">
-      <button data-act="draw" id="drawBtn">Offer draw</button>
-      <button data-act="resign" id="resignBtn">Resign</button>
-      <button data-act="rematch" id="rematchBtn" class="main">Rematch</button>
-      <button id="flip">Flip board</button>
+    <div id="controls">
+      <div id="offer">Your friend offers a draw<br><button data-act="draw">Accept</button><button data-act="decline">Decline</button></div>
+      <div class="icons" id="playBtns">
+        <button data-act="abort" id="abort" aria-label="Abort game">✖&#xFE0E;</button>
+        <button data-act="draw" id="draw" aria-label="Offer draw">½</button>
+        <button data-act="resign" id="resign" aria-label="Resign"><svg viewBox="0 0 24 24"><path d="M5 3h2v1c5-2 7 2 13 0v11c-6 2-8-2-13 0v7H5zm2 3v7c4-1.500 7 1.500 11 .5V6.500c-4 1-7-2-11-.5z"/></svg></button>
+      </div>
+      <div id="endBtns"><button class="big" id="rematch" data-act="rematch">REMATCH</button><button class="big" id="newOpp">NEW OPPONENT</button></div>
     </div>
-    <div id="moves"></div>
-    <div class="row"><button id="leave">Back to home</button></div>
-  </section>
-  <div id="error" role="alert"></div>
-</main>
+    <div class="player" id="playerBottom"></div>
+    <div id="firstMove"></div>
+    <div class="clock" id="clockBottom"><div class="time"></div></div>
+  </div>
+</section>
+
 <div id="promo" class="hidden"><div></div></div>
+<div id="error" role="alert"></div>
 
 <script src="/rules.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
-const glyph = p => GLYPH[p.toLowerCase()] + '\uFE0E'; // \uFE0E stops phones drawing emoji
+const ROLE = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+const COLOR = { w: 'White', b: 'Black' };
 let room = null, token = null, view = null, state = null, selected = null, flipped = false, events = null;
+let ply = 0, received = 0;
 
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch {} }
 };
 
+function piece(p) {
+  const el = document.createElement('piece');
+  el.className = ROLE[p.toLowerCase()] + ' ' + (Rules.colorOf(p) === 'w' ? 'white' : 'black');
+  return el;
+}
+
 function showError(text) {
   $('error').textContent = text;
   clearTimeout(showError.t);
-  if (text) showError.t = setTimeout(() => $('error').textContent = '', 4000);
+  showError.t = setTimeout(() => $('error').textContent = '', 4000);
 }
 
 async function api(path, body) {
@@ -106,13 +232,48 @@ async function api(path, body) {
   } catch { showError('No connection. Try again.'); return null; }
 }
 
+function page(name) {
+  for (const id of ['home', 'wait', 'game']) $(id).classList.toggle('hidden', id !== name);
+}
+
+/* ---- Challenge dialog ---- */
+const BASES = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,25,30,35,40,45,60,75,90,105,120,135,150,165,180];
+const INCS = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,25,30,35,40,45,60,90,120,150,180];
+const PRESETS = [[1,0],[2,1],[3,0],[3,2],[5,0],[5,3],[10,0],[10,5],[15,10],[30,0]];
+let base = 5, inc = 0, side = 'random', unlimited = false;
+
+function drawForm() {
+  $('baseVal').textContent = base; $('incVal').textContent = inc;
+  $('base').value = BASES.indexOf(base); $('inc').value = INCS.indexOf(inc);
+  $('timing').classList.toggle('hidden', unlimited);
+  $('tabReal').classList.toggle('on', !unlimited);
+  $('tabUnlimited').classList.toggle('on', unlimited);
+  [...$('presets').children].forEach((b, i) => b.classList.toggle('on', PRESETS[i][0] === base && PRESETS[i][1] === inc));
+  for (const b of document.querySelectorAll('[data-side]')) b.classList.toggle('on', b.dataset.side === side);
+}
+$('base').max = BASES.length - 1; $('inc').max = INCS.length - 1;
+$('base').oninput = e => { base = BASES[e.target.value]; drawForm(); };
+$('inc').oninput = e => { inc = INCS[e.target.value]; drawForm(); };
+for (const [m, s] of PRESETS) {
+  const b = document.createElement('button');
+  b.textContent = m + '+' + s;
+  b.onclick = () => { base = m; inc = s; drawForm(); };
+  $('presets').appendChild(b);
+}
+$('tabReal').onclick = () => { unlimited = false; drawForm(); };
+$('tabUnlimited').onclick = () => { unlimited = true; drawForm(); };
+for (const b of document.querySelectorAll('[data-side]')) b.onclick = () => { side = b.dataset.side; drawForm(); };
+$('create').onclick = async () => {
+  const d = await api('create', { base: unlimited ? 0 : base, inc: unlimited ? 0 : inc, side });
+  if (d) enter(d);
+};
+drawForm();
+
+/* ---- Connection ---- */
 function enter(data) {
-  room = data.room; token = data.token;
+  room = data.room; token = data.token; view = null;
   store.set('chess-' + room, token);
   history.replaceState(null, '', '/?game=' + room);
-  $('lobby').classList.add('hidden');
-  $('game').classList.remove('hidden');
-  $('status').textContent = 'Connecting…';
   connect();
 }
 
@@ -122,17 +283,18 @@ function connect() {
   events.onmessage = e => {
     const old = view;
     view = JSON.parse(e.data);
+    received = Date.now();
     state = Rules.parse(view.fen);
-    if (!old || old.game !== view.game) { flipped = false; selected = null; }
-    if (old && old.fen !== view.fen) { selected = null; $('promo').classList.add('hidden'); }
+    const fresh = !old || old.game !== view.game;
+    if (fresh) flipped = false;
+    if (fresh || old.fen !== view.fen) { selected = null; ply = view.moves.length; $('promo').classList.add('hidden'); }
     render();
   };
   events.onerror = () => {
-    $('status').textContent = 'Reconnecting…';
     if (events.readyState === EventSource.CLOSED) {
-      showError('This game is no longer on the server. Create a new one.');
-      setTimeout(home, 2500);
-    }
+      showError('This game is no longer on the server.');
+      home();
+    } else showError('Reconnecting…');
   };
 }
 
@@ -140,18 +302,17 @@ function home() {
   if (events) events.close();
   room = token = view = state = events = null;
   history.replaceState(null, '', '/');
-  $('game').classList.add('hidden');
-  $('lobby').classList.remove('hidden');
+  page('home');
 }
 
 async function join(code) {
-  code = code.trim().toUpperCase();
-  if (!code) return showError('Type the game code first');
   const data = await api('join', { room: code, token: store.get('chess-' + code) });
   if (data) enter(data);
 }
 
-const myTurn = () => view && !view.result && view.you === state.turn && view.joined.w && view.joined.b;
+/* ---- Board ---- */
+const latest = () => ply === view.moves.length;
+const myTurn = () => view && latest() && !view.result && view.you === state.turn && view.joined.w && view.joined.b;
 
 function tap(square) {
   if (!myTurn()) return;
@@ -159,14 +320,14 @@ function tap(square) {
   if (options.length) {
     const from = selected;
     selected = null;
-    if (options[0].promo) return askPromotion(from, square);
-    api('move', { room, token, from, to: square });
+    if (options[0].promo) askPromotion(from, square);
+    else api('move', { room, token, from, to: square });
   } else {
     const i = 'abcdefgh'.indexOf(square[0]) + (8 - square[1]) * 8;
     const p = state.board[i];
     selected = p && Rules.colorOf(p) === view.you && selected !== square ? square : null;
   }
-  render();
+  drawBoard();
 }
 
 function askPromotion(from, to) {
@@ -174,107 +335,161 @@ function askPromotion(from, to) {
   box.innerHTML = '';
   for (const promo of 'qrbn') {
     const b = document.createElement('button');
-    b.textContent = glyph(promo);
-    b.className = view.you === 'w' ? 'pw' : 'pb';
+    b.setAttribute('aria-label', ROLE[promo]);
+    b.appendChild(piece(view.you === 'w' ? promo.toUpperCase() : promo));
     b.onclick = () => { $('promo').classList.add('hidden'); api('move', { room, token, from, to, promo }); };
     box.appendChild(b);
   }
   $('promo').classList.remove('hidden');
-  render();
 }
 
-function render() {
-  const bottom = (view.you || 'w') === 'w' ? (flipped ? 'b' : 'w') : (flipped ? 'w' : 'b');
-  const top = bottom === 'w' ? 'b' : 'w';
-  const targets = selected ? Rules.legal(state).filter(m => Rules.name(m.from) === selected).map(m => Rules.name(m.to)) : [];
-  const checked = Rules.inCheck(state, state.turn) ? state.board.indexOf(state.turn === 'w' ? 'K' : 'k') : -1;
+const bottomColor = () => {
+  const mine = view.you || 'w';
+  return flipped ? (mine === 'w' ? 'b' : 'w') : mine;
+};
 
+function drawBoard() {
+  const shown = Rules.parse(view.history[ply].fen);
+  const last = view.history[ply].last;
+  const bottom = bottomColor();
+  const targets = selected && latest() ? Rules.legal(shown).filter(m => Rules.name(m.from) === selected).map(m => Rules.name(m.to)) : [];
+  const checked = Rules.inCheck(shown, shown.turn) ? shown.board.indexOf(shown.turn === 'w' ? 'K' : 'k') : -1;
   const board = $('board');
   board.innerHTML = '';
   for (let n = 0; n < 64; n++) {
     const i = bottom === 'w' ? n : 63 - n;
-    const square = Rules.name(i), p = state.board[i];
-    const el = document.createElement('button');
+    const square = Rules.name(i), p = shown.board[i];
+    const el = document.createElement('div');
     el.className = 'sq ' + ((Math.floor(i / 8) + i % 8) % 2 ? 'dark' : 'light');
     el.dataset.square = square;
-    el.setAttribute('aria-label', square + (p ? ' ' + (Rules.colorOf(p) === 'w' ? 'white ' : 'black ') + p.toLowerCase() : ''));
-    if (view.last && view.last.includes(square)) el.classList.add('last');
+    if (last && last.includes(square)) el.classList.add('last');
     if (selected === square) el.classList.add('sel');
     if (i === checked) el.classList.add('check');
     if (targets.includes(square)) { el.classList.add('hint'); if (p) el.classList.add('cap'); }
-    if (p) {
-      const piece = document.createElement('span');
-      piece.className = Rules.colorOf(p) === 'w' ? 'pw' : 'pb';
-      piece.textContent = glyph(p);
-      el.appendChild(piece);
-    }
+    if (p) el.appendChild(piece(p));
     const label = (cls, text) => { const s = document.createElement('span'); s.className = 'coord ' + cls; s.textContent = text; el.appendChild(s); };
-    if (n % 8 === 0) label('r', square[1]);
+    if (n % 8 === 7) label('r', square[1]);
     if (n >= 56) label('f', square[0]);
     el.onclick = () => tap(square);
     board.appendChild(el);
   }
+}
 
-  fillBar('top', top);
-  fillBar('bottom', bottom);
+/* ---- Side panel ---- */
+function speedName(tc) {
+  if (!tc.base) return 'Unlimited';
+  const total = tc.base * 60 + 40 * tc.inc;
+  return total < 180 ? 'Bullet' : total < 480 ? 'Blitz' : total < 1500 ? 'Rapid' : 'Classical';
+}
 
-  const both = view.joined.w && view.joined.b;
-  const colorName = c => c === 'w' ? 'White' : 'Black';
-  let status;
-  if (view.result) {
-    const r = view.result;
-    status = !r.winner ? 'Draw by ' + r.reason
-      : (view.you ? (r.winner === view.you ? 'You win' : 'You lose') : colorName(r.winner) + ' wins') + ' by ' + r.reason;
-  } else if (!both) status = 'Waiting for your friend. Game code: ' + room;
-  else status = (view.you ? (state.turn === view.you ? 'Your turn' : "Friend's turn") : colorName(state.turn) + ' to move')
-    + (checked >= 0 ? ' · Check!' : '');
-  if (view.rematch && view.you) status += view.rematch === view.you ? ' · Rematch requested' : ' · Friend wants a rematch';
-  if (view.drawOffer && view.drawOffer === view.you && !view.result) status += ' · Draw offered';
-  $('status').textContent = status;
+function resultText(r) {
+  if (r.aborted) return r.by ? COLOR[r.by] + ' aborted the game' : 'Game aborted';
+  const how = {
+    checkmate: 'Checkmate', stalemate: 'Stalemate', agreement: 'Draw by agreement', repetition: 'Threefold repetition',
+    material: 'Insufficient material', fifty: 'Fifty-move rule',
+    resign: COLOR[r.loser] + ' resigned', timeout: COLOR[r.loser] + ' time out'
+  }[r.reason];
+  return how + ' • ' + (r.winner ? COLOR[r.winner] + ' is victorious' : 'Draw');
+}
 
-  const player = !!view.you, live = player && both && !view.result;
-  $('invite').classList.toggle('hidden', both);
-  $('offer').classList.toggle('hidden', !(live && view.drawOffer && view.drawOffer !== view.you));
-  $('drawBtn').classList.toggle('hidden', !live || !!view.drawOffer);
-  $('resignBtn').classList.toggle('hidden', !live);
-  $('rematchBtn').classList.toggle('hidden', !(player && view.result && view.rematch !== view.you));
+function render() {
+  if (!(view.joined.w && view.joined.b)) {
+    page('wait');
+    $('speed').textContent = speedName(view.tc);
+    $('tcText').textContent = view.tc.base ? view.tc.base + '+' + view.tc.inc : '∞';
+    $('sideText').textContent = { white: 'White', black: 'Black', random: 'Random side' }[view.side];
+    return;
+  }
+  page('game');
+  drawBoard();
+  const bottom = bottomColor(), top = bottom === 'w' ? 'b' : 'w';
+  for (const [pos, color] of [['Top', top], ['Bottom', bottom]]) {
+    const dot = document.createElement('span');
+    dot.className = 'dot' + (view.online[color] ? ' on' : '');
+    $('player' + pos).replaceChildren(dot, 'Anonymous');
+  }
+
+  const player = !!view.you, over = !!view.result, early = view.moves.length < 2;
+  $('playBtns').classList.toggle('hidden', !player || over);
+  $('abort').classList.toggle('hidden', !early);
+  $('draw').disabled = early || !!view.drawOffer;
+  $('resign').disabled = early;
+  $('offer').classList.toggle('hidden', over || !player || !view.drawOffer || view.drawOffer === view.you);
+  $('endBtns').classList.toggle('hidden', !over);
+  $('rematch').classList.toggle('hidden', !player);
+  $('rematch').classList.toggle('glow', player && !!view.rematch && view.rematch !== view.you);
+  $('rematch').textContent = view.rematch && view.rematch === view.you ? 'REMATCH OFFER SENT' : 'REMATCH';
+  $('more').classList.toggle('hidden', !player || over || !view.tc.base);
+  $('result').classList.toggle('hidden', !over);
+  if (over) $('result').textContent = resultText(view.result);
 
   const list = $('moves');
   list.innerHTML = '';
-  for (let i = 0; i < view.moves.length; i += 2) {
-    const s = document.createElement('span');
-    s.textContent = (i / 2 + 1) + '. ' + view.moves[i] + ' ' + (view.moves[i + 1] || '');
-    list.appendChild(s);
-  }
-  list.classList.toggle('hidden', !view.moves.length);
-  list.scrollTop = list.scrollHeight;
+  view.moves.forEach((san, i) => {
+    if (i % 2 === 0) { const n = document.createElement('span'); n.textContent = i / 2 + 1; list.appendChild(n); }
+    const b = document.createElement('button');
+    b.textContent = san;
+    if (ply === i + 1) b.className = 'on';
+    b.onclick = () => go(i + 1);
+    list.appendChild(b);
+    if (i % 2 === 1) return;
+    if (i === view.moves.length - 1) list.appendChild(document.createElement('div'));
+  });
+  if (latest()) list.scrollTop = list.scrollHeight;
+  $('first').disabled = $('prev').disabled = ply === 0;
+  $('next').disabled = $('end').disabled = latest();
+  tick();
 }
 
-// Name, online dot and captured pieces for one side.
-function fillBar(pos, color) {
-  const el = $(pos + 'Name');
-  el.innerHTML = '';
-  const dot = document.createElement('span');
-  dot.className = 'dot' + (view.online[color] ? ' on' : '');
-  const who = !view.joined[color] ? 'Waiting…' : view.you ? (view.you === color ? 'You' : 'Friend') : 'Player';
-  el.append(dot, who + ' (' + (color === 'w' ? 'White' : 'Black') + ')');
-
-  const enemy = color === 'w' ? 'b' : 'w';
-  const full = { q: 1, r: 2, b: 2, n: 2, p: 8 };
-  let text = '';
-  for (const t in full) {
-    const left = state.board.filter(p => p === (enemy === 'w' ? t.toUpperCase() : t)).length;
-    text += glyph(t).repeat(Math.max(0, full[t] - left));
-  }
-  $(pos + 'Taken').textContent = text;
+function go(n) {
+  ply = Math.max(0, Math.min(view.moves.length, n));
+  selected = null;
+  render();
 }
 
-$('create').onclick = async () => { const d = await api('create'); if (d) enter(d); };
-$('join').onclick = () => join($('code').value);
-$('code').onkeydown = e => { if (e.key === 'Enter') join($('code').value); };
+function clockText(ms) {
+  const s = Math.floor(ms / 1000), two = n => String(n).padStart(2, '0');
+  if (s >= 3600) return Math.floor(s / 3600) + ':' + two(Math.floor(s / 60) % 60) + ':' + two(s % 60);
+  return two(Math.floor(s / 60)) + ':' + two(s % 60) + (ms < 10000 ? '.' + Math.floor(ms % 1000 / 100) : '');
+}
+
+function tick() {
+  if (!view || !(view.joined.w && view.joined.b)) return;
+  const passed = Date.now() - received;
+  const bottom = bottomColor();
+  for (const [pos, color] of [['Top', bottom === 'w' ? 'b' : 'w'], ['Bottom', bottom]]) {
+    const running = view.clock.running === color;
+    const ms = Math.max(0, view.clock[color] - (running ? passed : 0));
+    const el = $('clock' + pos).firstElementChild;
+    el.textContent = view.tc.base ? clockText(ms) : '∞';
+    el.classList.toggle('run', running);
+    el.classList.toggle('low', !!view.tc.base && ms < 10000);
+  }
+  const waiting = view.firstMove !== null && view.you === state.turn;
+  $('firstMove').classList.toggle('hidden', !waiting);
+  if (waiting) {
+    const b = document.createElement('b');
+    b.textContent = Math.ceil(Math.max(0, view.firstMove - passed) / 1000);
+    $('firstMove').replaceChildren(b, ' seconds to play the first move');
+  }
+}
+setInterval(tick, 100);
+
+/* ---- Buttons ---- */
+$('first').onclick = () => go(0);
+$('prev').onclick = () => go(ply - 1);
+$('next').onclick = () => go(ply + 1);
+$('end').onclick = () => go(view.moves.length);
+$('menuBtn').onclick = () => $('menu').classList.toggle('hidden');
 $('flip').onclick = () => { flipped = !flipped; render(); };
-$('leave').onclick = home;
+$('leave').onclick = $('newOpp').onclick = home;
+$('more').onclick = () => api('action', { room, token, type: 'moretime' });
 $('promo').onclick = e => { if (e.target === $('promo')) $('promo').classList.add('hidden'); };
+$('cancel').onclick = async () => {
+  const body = { room, token };
+  events.close();
+  if (await api('cancel', body)) home(); else connect();
+};
 $('share').onclick = async () => {
   const link = location.origin + '/?game=' + room;
   try {
@@ -285,7 +500,13 @@ $('share').onclick = async () => {
 for (const b of document.querySelectorAll('[data-act]')) {
   b.onclick = () => {
     const type = b.dataset.act;
-    if (type === 'resign' && !confirm('Resign this game?')) return;
+    // Resign and draw need a second tap, so a slip doesn't end the game.
+    if (b.closest('#playBtns') && type !== 'abort' && !b.classList.contains('confirm')) {
+      b.classList.add('confirm');
+      setTimeout(() => b.classList.remove('confirm'), 3000);
+      return;
+    }
+    b.classList.remove('confirm');
     api('action', { room, token, type });
   };
 }
@@ -293,7 +514,7 @@ for (const b of document.querySelectorAll('[data-act]')) {
 setInterval(() => { if (room) fetch('/api/ping').catch(() => {}); }, 5 * 60 * 1000);
 
 const invited = new URLSearchParams(location.search).get('game');
-if (invited) join(invited);
+if (invited) join(invited.toUpperCase());
 </script>
 </body>
 </html>
