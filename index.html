@@ -203,7 +203,7 @@
 const $ = id => document.getElementById(id);
 const ROLE = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 const COLOR = { w: 'White', b: 'Black' };
-let room = null, token = null, view = null, state = null, selected = null, flipped = false, events = null;
+let room = null, token = null, view = null, state = null, selected = null, flipped = false;
 let ply = 0, received = 0;
 
 const store = {
@@ -277,30 +277,54 @@ function enter(data) {
   connect();
 }
 
-function connect() {
-  if (events) events.close();
-  events = new EventSource('/api/events?room=' + room + '&token=' + token);
-  events.onmessage = e => {
-    const old = view;
-    view = JSON.parse(e.data);
-    received = Date.now();
-    state = Rules.parse(view.fen);
-    const fresh = !old || old.game !== view.game;
-    if (fresh) flipped = false;
-    if (fresh || old.fen !== view.fen) { selected = null; ply = view.moves.length; $('promo').classList.add('hidden'); }
-    render();
-  };
-  events.onerror = () => {
-    if (events.readyState === EventSource.CLOSED) {
-      showError('This game is no longer on the server.');
-      home();
-    } else showError('Reconnecting…');
-  };
+// Ask the server for changes: every second during a game, less often otherwise.
+let poller = null, session = 0;
+
+function apply(data) {
+  const old = view;
+  if (old && data.rev < old.rev) return; // an older reply arriving late
+  view = data;
+  received = Date.now();
+  state = Rules.parse(view.fen);
+  const same = old && ['game', 'you', 'fen', 'moves', 'result', 'drawOffer', 'rematch', 'joined', 'online']
+    .every(k => JSON.stringify(old[k]) === JSON.stringify(view[k]));
+  if (same) return tick(); // only the clocks moved, so leave the board alone
+  const fresh = !old || old.game !== view.game;
+  if (fresh) flipped = false;
+  if (fresh || old.fen !== view.fen) { selected = null; ply = view.moves.length; $('promo').classList.add('hidden'); }
+  render();
+}
+
+async function poll(mine) {
+  clearTimeout(poller);
+  try {
+    const res = await fetch('/api/sync', { method: 'POST', body: JSON.stringify({ room, token }) });
+    const data = await res.json();
+    if (mine !== session) return;
+    if (res.status === 404) { showError('This game is no longer on the server.'); return home(); }
+    if (res.ok) apply(data); else showError(data.error);
+  } catch {
+    if (mine !== session) return;
+    showError('Reconnecting…');
+  }
+  const live = view && view.joined.w && view.joined.b && !view.result;
+  clearTimeout(poller);
+  poller = setTimeout(() => poll(mine), document.hidden ? 15000 : live ? 1000 : 2500);
+}
+
+const connect = () => poll(++session);
+const disconnect = () => { session++; clearTimeout(poller); };
+document.addEventListener('visibilitychange', () => { if (room && !document.hidden) connect(); });
+
+async function act(path, body) {
+  const mine = session;
+  const data = await api(path, body);
+  if (data && mine === session) apply(data);
 }
 
 function home() {
-  if (events) events.close();
-  room = token = view = state = events = null;
+  disconnect();
+  room = token = view = state = null;
   history.replaceState(null, '', '/');
   page('home');
 }
@@ -321,7 +345,7 @@ function tap(square) {
     const from = selected;
     selected = null;
     if (options[0].promo) askPromotion(from, square);
-    else api('move', { room, token, from, to: square });
+    else act('move', { room, token, from, to: square });
   } else {
     const i = 'abcdefgh'.indexOf(square[0]) + (8 - square[1]) * 8;
     const p = state.board[i];
@@ -337,7 +361,7 @@ function askPromotion(from, to) {
     const b = document.createElement('button');
     b.setAttribute('aria-label', ROLE[promo]);
     b.appendChild(piece(view.you === 'w' ? promo.toUpperCase() : promo));
-    b.onclick = () => { $('promo').classList.add('hidden'); api('move', { room, token, from, to, promo }); };
+    b.onclick = () => { $('promo').classList.add('hidden'); act('move', { room, token, from, to, promo }); };
     box.appendChild(b);
   }
   $('promo').classList.remove('hidden');
@@ -483,11 +507,11 @@ $('end').onclick = () => go(view.moves.length);
 $('menuBtn').onclick = () => $('menu').classList.toggle('hidden');
 $('flip').onclick = () => { flipped = !flipped; render(); };
 $('leave').onclick = $('newOpp').onclick = home;
-$('more').onclick = () => api('action', { room, token, type: 'moretime' });
+$('more').onclick = () => act('action', { room, token, type: 'moretime' });
 $('promo').onclick = e => { if (e.target === $('promo')) $('promo').classList.add('hidden'); };
 $('cancel').onclick = async () => {
   const body = { room, token };
-  events.close();
+  disconnect();
   if (await api('cancel', body)) home(); else connect();
 };
 $('share').onclick = async () => {
@@ -507,12 +531,9 @@ for (const b of document.querySelectorAll('[data-act]')) {
       return;
     }
     b.classList.remove('confirm');
-    api('action', { room, token, type });
+    act('action', { room, token, type });
   };
 }
-// Stops the free host from sleeping while someone has the game open.
-setInterval(() => { if (room) fetch('/api/ping').catch(() => {}); }, 5 * 60 * 1000);
-
 const invited = new URLSearchParams(location.search).get('game');
 if (invited) join(invited.toUpperCase());
 </script>
