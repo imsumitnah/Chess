@@ -1,4 +1,4 @@
-// Live chess server. Uses only Node.js built-ins, so there is nothing to install.
+// Live chess server for Vercel. Games are kept in Upstash Redis. No packages to install.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -6,19 +6,50 @@ const crypto = require('crypto');
 const R = require('./rules.js');
 
 const PORT = process.env.PORT || 3000;
+// Read at startup so Vercel includes these files in the deployment.
+const PAGE = fs.readFileSync(path.join(__dirname, 'index.html'));
+const RULES = fs.readFileSync(path.join(__dirname, 'rules.js'));
 const FILES = {
-  '/': ['index.html', 'text/html; charset=utf-8'],
-  '/rules.js': ['rules.js', 'text/javascript; charset=utf-8']
+  '/': [PAGE, 'text/html; charset=utf-8'],
+  '/rules.js': [RULES, 'text/javascript; charset=utf-8']
 };
-const rooms = new Map();
-const MAX_ROOMS = 500;
+
+const REDIS_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+const REDIS_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+const KEEP_SECONDS = 86400;
+
+async function redis(...command) {
+  const res = await fetch(REDIS_URL, {
+    method: 'POST', headers: { Authorization: 'Bearer ' + REDIS_TOKEN }, body: JSON.stringify(command)
+  });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data.result;
+}
+
+// Saves only if nobody else saved since we loaded, so two requests can't overwrite each other.
+const SAVE = "local c=redis.call('GET',KEYS[1]) if not c or cjson.decode(c).rev~=tonumber(ARGV[1]) then return 0 end " +
+  "redis.call('SET',KEYS[1],ARGV[2],'EX',ARGV[3]) return 1";
+
+// Without a database (testing on your own machine) games stay in memory.
+const memory = new Map();
+const store = REDIS_URL ? {
+  load: code => redis('GET', 'chess:' + code),
+  add: (code, text) => redis('SET', 'chess:' + code, text, 'EX', KEEP_SECONDS, 'NX'),
+  save: (code, rev, text) => redis('EVAL', SAVE, 1, 'chess:' + code, rev, text, KEEP_SECONDS),
+  remove: code => redis('DEL', 'chess:' + code)
+} : {
+  load: async code => memory.get(code) || null,
+  add: async (code, text) => memory.has(code) ? null : (memory.set(code, text), 'OK'),
+  save: async (code, rev, text) => memory.has(code) && JSON.parse(memory.get(code)).rev === rev ? (memory.set(code, text), 1) : 0,
+  remove: async code => memory.delete(code)
+};
 
 const FIRST_MOVE_MS = 30000;
 const other = c => c === 'w' ? 'b' : 'w';
 const both = room => !!(room.players.w && room.players.b);
 
 function newGame(room) {
-  clearTimeout(room.timer);
   const state = R.parse(R.START);
   const ms = room.tc.base * 60000;
   Object.assign(room, {
@@ -35,17 +66,6 @@ const clockRunning = room => room.tc.base > 0 && !room.result && room.moves.leng
 function timeLeft(room, color) {
   const used = clockRunning(room) && room.state.turn === color ? Date.now() - room.since : 0;
   return Math.max(0, room.time[color] - used);
-}
-
-// One timer per game: the first-move deadline, or the flag falling.
-function arm(room) {
-  clearTimeout(room.timer);
-  if (room.result || !both(room)) return;
-  let wait;
-  if (room.moves.length < 2) wait = room.since + FIRST_MOVE_MS - Date.now();
-  else if (room.tc.base) wait = timeLeft(room, room.state.turn);
-  else return;
-  room.timer = setTimeout(() => { if (expire(room)) broadcast(room); else arm(room); }, Math.max(0, wait) + 20);
 }
 
 function expire(room) {
@@ -70,25 +90,26 @@ function finish(room, result) {
   room.result = result;
 }
 
-function createRoom(body) {
-  let code;
-  do code = crypto.randomBytes(4).toString('hex').slice(0, 6).toUpperCase(); while (rooms.has(code));
+async function createRoom(body) {
   const num = (v, max) => Number.isFinite(v) ? Math.min(max, Math.max(0, Math.round(v))) : 0;
   const tc = { base: num(body.base, 180), inc: num(body.inc, 180) };
   const side = ['white', 'black'].includes(body.side) ? body.side : 'random';
-  const room = { code, tc, side, players: { w: null, b: null }, clients: new Set(), touched: Date.now(), game: 1 };
+  const room = { rev: 1, tc, side, players: { w: null, b: null }, ping: { w: 0, b: 0 }, game: 1 };
   newGame(room);
-  rooms.set(code, room);
-  return room;
+  const token = crypto.randomUUID();
+  room.players[side === 'white' ? 'w' : side === 'black' ? 'b' : crypto.randomInt(2) ? 'w' : 'b'] = token;
+  do room.code = crypto.randomBytes(4).toString('hex').slice(0, 6).toUpperCase();
+  while (!await store.add(room.code, JSON.stringify(room)));
+  return { room: room.code, token };
 }
 
 const colorFor = (room, token) =>
   token && room.players.w === token ? 'w' : token && room.players.b === token ? 'b' : null;
 
 function view(room, token) {
-  const online = c => [...room.clients].some(x => x.token && x.token === room.players[c]);
+  const online = c => Date.now() - room.ping[c] < 25000;
   return {
-    room: room.code, you: colorFor(room, token), game: room.game, tc: room.tc, side: room.side,
+    rev: room.rev, room: room.code, you: colorFor(room, token), game: room.game, tc: room.tc, side: room.side,
     fen: R.toFen(room.state), moves: room.moves, history: room.history, result: room.result,
     drawOffer: room.drawOffer, rematch: room.rematch,
     clock: { w: timeLeft(room, 'w'), b: timeLeft(room, 'b'), running: clockRunning(room) ? room.state.turn : null },
@@ -99,13 +120,8 @@ function view(room, token) {
   };
 }
 
-function broadcast(room) {
-  room.touched = Date.now();
-  for (const c of room.clients) c.res.write('data: ' + JSON.stringify(view(room, c.token)) + '\n\n');
-}
-
 function move(room, color, body) {
-  if (expire(room)) broadcast(room);
+  expire(room);
   if (room.result) return 'The game is over';
   if (!both(room)) return 'Waiting for your friend to join';
   const s = room.state;
@@ -129,12 +145,11 @@ function move(room, color, body) {
   } else if (R.insufficient(next.board)) room.result = { winner: null, reason: 'material' };
   else if (room.seen[key] >= 3) room.result = { winner: null, reason: 'repetition' };
   else if (next.half >= 100) room.result = { winner: null, reason: 'fifty' };
-  arm(room);
   return null;
 }
 
 function action(room, color, type) {
-  if (expire(room)) broadcast(room);
+  expire(room);
   const foe = other(color);
   const playing = !room.result && both(room);
   if (type === 'abort' && playing && room.moves.length < 2) finish(room, { aborted: true, by: color });
@@ -152,7 +167,6 @@ function action(room, color, type) {
       newGame(room);
     } else room.rematch = color;
   } else return 'That is not possible right now';
-  arm(room);
   return null;
 }
 
@@ -161,94 +175,102 @@ function send(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-function readBody(req, done) {
-  let text = '';
-  req.on('data', d => { text += d; if (text.length > 2000) req.destroy(); });
-  req.on('end', () => {
-    let body;
-    try { body = JSON.parse(text || '{}'); } catch { body = null; }
-    done(body && typeof body === 'object' ? body : {});
+function readBody(req) {
+  return new Promise(done => {
+    let text = '';
+    req.on('data', d => { text += d; if (text.length > 2000) req.destroy(); });
+    req.on('end', () => {
+      let body;
+      try { body = JSON.parse(text || '{}'); } catch { body = null; }
+      done(body && typeof body === 'object' ? body : {});
+    });
   });
 }
 
-const server = http.createServer((req, res) => {
+// Load a game, change it, save it. Retries if someone else saved in between.
+async function withRoom(code, change) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const text = await store.load(code);
+    if (!text) return [404, { error: 'Game not found' }];
+    const room = JSON.parse(text);
+    const rev = room.rev;
+    const reply = change(room);
+    const { dirty } = reply;
+    if (!dirty) return [reply.status, reply.data(room)];
+    room.rev = rev + 1;
+    if (await store.save(code, rev, JSON.stringify(room))) return [reply.status, reply.data(room)];
+  }
+  return [409, { error: 'Busy, try again' }];
+}
+
+const answer = (status, data, dirty) => ({ status, data: typeof data === 'function' ? data : () => data, dirty });
+
+// The browser asks for the latest position about once a second.
+function sync(room, body) {
+  let dirty = expire(room);
+  const color = colorFor(room, body.token);
+  if (color && Date.now() - room.ping[color] > 10000) { room.ping[color] = Date.now(); dirty = true; }
+  return answer(200, r => view(r, body.token), dirty);
+}
+
+function joinRoom(room, body) {
+  let token = body.token, dirty = false;
+  if (!colorFor(room, token)) {
+    token = crypto.randomUUID();
+    const free = !room.players.w ? 'w' : !room.players.b ? 'b' : null;
+    if (free) { // otherwise this visitor just watches
+      room.players[free] = token;
+      room.since = room.ping[free] = Date.now();
+      dirty = true;
+    }
+  }
+  return answer(200, { room: room.code, token }, dirty);
+}
+
+function play(room, body, path) {
+  const color = colorFor(room, body.token);
+  if (!color) return answer(403, { error: 'You are only watching this game' });
+  const timedOut = expire(room);
+  const error = path === '/api/move' ? move(room, color, body) : action(room, color, body.type);
+  if (error) return answer(400, { error }, timedOut);
+  return answer(200, r => view(r, body.token), true);
+}
+
+async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
 
   if (req.method === 'GET' && Object.hasOwn(FILES, url.pathname)) {
-    const [file, type] = FILES[url.pathname];
+    const [content, type] = FILES[url.pathname];
     res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache' });
-    return fs.createReadStream(path.join(__dirname, file)).pipe(res);
+    return res.end(content);
   }
-
-  if (req.method === 'GET' && url.pathname === '/api/ping') return send(res, 200, { ok: true });
-
-  if (req.method === 'GET' && url.pathname === '/api/events') {
-    const room = rooms.get(url.searchParams.get('room'));
-    if (!room) return send(res, 404, { error: 'Game not found' });
-    res.writeHead(200, {
-      'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform',
-      'X-Accel-Buffering': 'no'
-    });
-    const client = { res, token: url.searchParams.get('token') };
-    room.clients.add(client);
-    broadcast(room);
-    req.on('close', () => { room.clients.delete(client); broadcast(room); });
-    return;
-  }
-
   if (req.method !== 'POST') return send(res, 404, { error: 'Not found' });
+  if (process.env.VERCEL && !REDIS_URL) return send(res, 500, { error: 'Database not connected yet' });
 
-  readBody(req, body => {
-    if (url.pathname === '/api/create') {
-      if (rooms.size >= MAX_ROOMS) return send(res, 503, { error: 'Server is full, try later' });
-      const room = createRoom(body);
-      const token = crypto.randomUUID();
-      const mine = room.side === 'white' ? 'w' : room.side === 'black' ? 'b' : crypto.randomInt(2) ? 'w' : 'b';
-      room.players[mine] = token;
-      return send(res, 200, { room: room.code, token });
+  const body = await readBody(req);
+  const code = String(body.room);
+  if (url.pathname === '/api/create') return send(res, 200, await createRoom(body));
+  if (url.pathname === '/api/sync') return send(res, ...await withRoom(code, room => sync(room, body)));
+  if (url.pathname === '/api/join') return send(res, ...await withRoom(code, room => joinRoom(room, body)));
+  if (url.pathname === '/api/move' || url.pathname === '/api/action')
+    return send(res, ...await withRoom(code, room => play(room, body, url.pathname)));
+  if (url.pathname === '/api/cancel') {
+    const text = await store.load(code);
+    if (text) {
+      const room = JSON.parse(text);
+      if (both(room) || !colorFor(room, body.token)) return send(res, 400, { error: 'Your friend already joined' });
+      await store.remove(code);
     }
+    return send(res, 200, { ok: true });
+  }
+  send(res, 404, { error: 'Not found' });
+}
 
-    const room = rooms.get(String(body.room));
-    if (!room) return send(res, 404, { error: 'Game not found' });
-
-    if (url.pathname === '/api/join') {
-      let token = body.token;
-      if (!colorFor(room, token)) {
-        token = crypto.randomUUID();
-        const free = !room.players.w ? 'w' : !room.players.b ? 'b' : null;
-        if (free) { // otherwise this visitor just watches
-          room.players[free] = token;
-          room.since = Date.now();
-          arm(room);
-        }
-      }
-      send(res, 200, { room: room.code, token });
-      return broadcast(room);
-    }
-
-    const color = colorFor(room, body.token);
-    if (!color) return send(res, 403, { error: 'You are only watching this game' });
-    if (url.pathname === '/api/cancel') {
-      if (both(room)) return send(res, 400, { error: 'Your friend already joined' });
-      for (const c of room.clients) c.res.end();
-      rooms.delete(room.code);
-      return send(res, 200, { ok: true });
-    }
-    let error = 'Not found';
-    if (url.pathname === '/api/move') error = move(room, color, body);
-    if (url.pathname === '/api/action') error = action(room, color, body.type);
-    if (error) return send(res, 400, { error });
-    send(res, 200, { ok: true });
-    broadcast(room);
+const server = http.createServer((req, res) => {
+  handle(req, res).catch(error => {
+    console.error(error);
+    if (!res.headersSent) send(res, 500, { error: 'Server error. Check the database connection.' });
   });
 });
-
-// Keep connections open and clear out games nobody has touched for a day.
-setInterval(() => {
-  for (const [code, room] of rooms) {
-    for (const c of room.clients) c.res.write(': ping\n\n');
-    if (!room.clients.size && Date.now() - room.touched > 86400000) rooms.delete(code);
-  }
-}, 20000).unref();
 
 server.listen(PORT, () => console.log('Chess server running on port ' + PORT));
