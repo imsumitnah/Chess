@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess with a Friend</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; background: #1f2320; color: #ecebe4; min-height: 100vh; }
+  main { max-width: 520px; margin: 0 auto; padding: 14px 10px 30px; }
+  h1 { font-size: 1.35rem; margin: 4px 0 14px; text-align: center; }
+  button, input { font: inherit; border-radius: 8px; border: 0; padding: 11px 14px; }
+  button { background: #4b5248; color: #fff; cursor: pointer; }
+  button.main { background: #6d9b47; font-weight: 600; }
+  input { background: #fff; color: #111; text-transform: uppercase; min-width: 0; }
+  .row { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
+  .row > * { flex: 1; }
+  .hidden { display: none !important; }
+  .bar { display: flex; justify-content: space-between; align-items: center; padding: 7px 2px; font-weight: 600; gap: 8px; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #777; margin-right: 6px; }
+  .dot.on { background: #7ed957; }
+  .taken { font-weight: 400; font-size: 1.1rem; letter-spacing: -2px; color: #cfcfc6; }
+  #board { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr);
+    width: 100%; aspect-ratio: 1; container-type: inline-size; user-select: none; touch-action: manipulation; }
+  .sq { position: relative; display: flex; align-items: center; justify-content: center; padding: 0; border: 0;
+    border-radius: 0; font-size: 10cqw; line-height: 1; min-width: 0; min-height: 0; font-family: "Segoe UI Symbol", "Noto Sans Symbols2", serif; }
+  .light { background: #ebecd0; } .dark { background: #739552; }
+  .sq.last { background-image: linear-gradient(#ffe60066, #ffe60066); }
+  .sq.sel { background-image: linear-gradient(#2e9bff88, #2e9bff88); }
+  .sq.check { background-image: radial-gradient(circle, #ff2a2a 30%, transparent 75%); }
+  .sq.hint::after { content: ""; position: absolute; width: 30%; height: 30%; border-radius: 50%; background: #0000004d; }
+  .sq.hint.cap::after { width: 90%; height: 90%; background: none; border: .8cqw solid #0000004d; }
+  .pw { color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 1px 2px #000; }
+  .pb { color: #111; text-shadow: 0 0 1px #fff8; }
+  .coord { position: absolute; font: 600 2.4cqw system-ui, sans-serif; color: #2f3d22; }
+  .coord.r { top: 2px; left: 3px; } .coord.f { bottom: 1px; right: 3px; }
+  #status { text-align: center; font-weight: 700; min-height: 1.5em; margin: 10px 0 2px; }
+  #error { text-align: center; color: #ff9b8a; min-height: 1.3em; }
+  #moves { background: #2c312d; border-radius: 8px; padding: 10px; max-height: 130px; overflow-y: auto; line-height: 1.7; font-size: .95rem; }
+  #moves span { display: inline-block; margin-right: 12px; }
+  #promo { position: fixed; inset: 0; background: #000a; display: flex; align-items: center; justify-content: center; z-index: 2; }
+  #promo div { display: flex; gap: 8px; background: #2c312d; padding: 14px; border-radius: 12px; }
+  #promo button { font-size: 2.6rem; width: 64px; height: 64px; padding: 0; background: #739552; }
+  p { line-height: 1.5; text-align: center; color: #c9cbc2; }
+</style>
+</head>
+<body>
+<main>
+  <h1>♜&#xFE0E; Chess with a Friend</h1>
+
+  <section id="lobby">
+    <p>Create a game, then send the link to your friend.</p>
+    <div class="row"><button class="main" id="create">Create new game</button></div>
+    <p>or join with a code</p>
+    <div class="row"><input id="code" maxlength="6" placeholder="Game code" aria-label="Game code"><button id="join">Join</button></div>
+  </section>
+
+  <section id="game" class="hidden">
+    <div class="row" id="invite">
+      <button class="main" id="share">Send invite link</button>
+    </div>
+    <div class="bar"><span id="topName"></span><span class="taken" id="topTaken"></span></div>
+    <div id="board"></div>
+    <div class="bar"><span id="bottomName"></span><span class="taken" id="bottomTaken"></span></div>
+    <div id="status" role="status"></div>
+    <div class="row hidden" id="offer">
+      <button class="main" data-act="draw">Accept draw</button><button data-act="decline">Decline</button>
+    </div>
+    <div class="row" id="controls">
+      <button data-act="draw" id="drawBtn">Offer draw</button>
+      <button data-act="resign" id="resignBtn">Resign</button>
+      <button data-act="rematch" id="rematchBtn" class="main">Rematch</button>
+      <button id="flip">Flip board</button>
+    </div>
+    <div id="moves"></div>
+    <div class="row"><button id="leave">Back to home</button></div>
+  </section>
+  <div id="error" role="alert"></div>
+</main>
+<div id="promo" class="hidden"><div></div></div>
+
+<script src="/rules.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
+const glyph = p => GLYPH[p.toLowerCase()] + '\uFE0E'; // \uFE0E stops phones drawing emoji
+let room = null, token = null, view = null, state = null, selected = null, flipped = false, events = null;
+
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+};
+
+function showError(text) {
+  $('error').textContent = text;
+  clearTimeout(showError.t);
+  if (text) showError.t = setTimeout(() => $('error').textContent = '', 4000);
+}
+
+async function api(path, body) {
+  try {
+    const res = await fetch('/api/' + path, { method: 'POST', body: JSON.stringify(body || {}) });
+    const data = await res.json();
+    if (!res.ok) { showError(data.error); return null; }
+    return data;
+  } catch { showError('No connection. Try again.'); return null; }
+}
+
+function enter(data) {
+  room = data.room; token = data.token;
+  store.set('chess-' + room, token);
+  history.replaceState(null, '', '/?game=' + room);
+  $('lobby').classList.add('hidden');
+  $('game').classList.remove('hidden');
+  $('status').textContent = 'Connecting…';
+  connect();
+}
+
+function connect() {
+  if (events) events.close();
+  events = new EventSource('/api/events?room=' + room + '&token=' + token);
+  events.onmessage = e => {
+    const old = view;
+    view = JSON.parse(e.data);
+    state = Rules.parse(view.fen);
+    if (!old || old.game !== view.game) { flipped = false; selected = null; }
+    if (old && old.fen !== view.fen) { selected = null; $('promo').classList.add('hidden'); }
+    render();
+  };
+  events.onerror = () => {
+    $('status').textContent = 'Reconnecting…';
+    if (events.readyState === EventSource.CLOSED) {
+      showError('This game is no longer on the server. Create a new one.');
+      setTimeout(home, 2500);
+    }
+  };
+}
+
+function home() {
+  if (events) events.close();
+  room = token = view = state = events = null;
+  history.replaceState(null, '', '/');
+  $('game').classList.add('hidden');
+  $('lobby').classList.remove('hidden');
+}
+
+async function join(code) {
+  code = code.trim().toUpperCase();
+  if (!code) return showError('Type the game code first');
+  const data = await api('join', { room: code, token: store.get('chess-' + code) });
+  if (data) enter(data);
+}
+
+const myTurn = () => view && !view.result && view.you === state.turn && view.joined.w && view.joined.b;
+
+function tap(square) {
+  if (!myTurn()) return;
+  const options = Rules.legal(state).filter(m => Rules.name(m.from) === selected && Rules.name(m.to) === square);
+  if (options.length) {
+    const from = selected;
+    selected = null;
+    if (options[0].promo) return askPromotion(from, square);
+    api('move', { room, token, from, to: square });
+  } else {
+    const i = 'abcdefgh'.indexOf(square[0]) + (8 - square[1]) * 8;
+    const p = state.board[i];
+    selected = p && Rules.colorOf(p) === view.you && selected !== square ? square : null;
+  }
+  render();
+}
+
+function askPromotion(from, to) {
+  const box = $('promo').firstElementChild;
+  box.innerHTML = '';
+  for (const promo of 'qrbn') {
+    const b = document.createElement('button');
+    b.textContent = glyph(promo);
+    b.className = view.you === 'w' ? 'pw' : 'pb';
+    b.onclick = () => { $('promo').classList.add('hidden'); api('move', { room, token, from, to, promo }); };
+    box.appendChild(b);
+  }
+  $('promo').classList.remove('hidden');
+  render();
+}
+
+function render() {
+  const bottom = (view.you || 'w') === 'w' ? (flipped ? 'b' : 'w') : (flipped ? 'w' : 'b');
+  const top = bottom === 'w' ? 'b' : 'w';
+  const targets = selected ? Rules.legal(state).filter(m => Rules.name(m.from) === selected).map(m => Rules.name(m.to)) : [];
+  const checked = Rules.inCheck(state, state.turn) ? state.board.indexOf(state.turn === 'w' ? 'K' : 'k') : -1;
+
+  const board = $('board');
+  board.innerHTML = '';
+  for (let n = 0; n < 64; n++) {
+    const i = bottom === 'w' ? n : 63 - n;
+    const square = Rules.name(i), p = state.board[i];
+    const el = document.createElement('button');
+    el.className = 'sq ' + ((Math.floor(i / 8) + i % 8) % 2 ? 'dark' : 'light');
+    el.dataset.square = square;
+    el.setAttribute('aria-label', square + (p ? ' ' + (Rules.colorOf(p) === 'w' ? 'white ' : 'black ') + p.toLowerCase() : ''));
+    if (view.last && view.last.includes(square)) el.classList.add('last');
+    if (selected === square) el.classList.add('sel');
+    if (i === checked) el.classList.add('check');
+    if (targets.includes(square)) { el.classList.add('hint'); if (p) el.classList.add('cap'); }
+    if (p) {
+      const piece = document.createElement('span');
+      piece.className = Rules.colorOf(p) === 'w' ? 'pw' : 'pb';
+      piece.textContent = glyph(p);
+      el.appendChild(piece);
+    }
+    const label = (cls, text) => { const s = document.createElement('span'); s.className = 'coord ' + cls; s.textContent = text; el.appendChild(s); };
+    if (n % 8 === 0) label('r', square[1]);
+    if (n >= 56) label('f', square[0]);
+    el.onclick = () => tap(square);
+    board.appendChild(el);
+  }
+
+  fillBar('top', top);
+  fillBar('bottom', bottom);
+
+  const both = view.joined.w && view.joined.b;
+  const colorName = c => c === 'w' ? 'White' : 'Black';
+  let status;
+  if (view.result) {
+    const r = view.result;
+    status = !r.winner ? 'Draw by ' + r.reason
+      : (view.you ? (r.winner === view.you ? 'You win' : 'You lose') : colorName(r.winner) + ' wins') + ' by ' + r.reason;
+  } else if (!both) status = 'Waiting for your friend. Game code: ' + room;
+  else status = (view.you ? (state.turn === view.you ? 'Your turn' : "Friend's turn") : colorName(state.turn) + ' to move')
+    + (checked >= 0 ? ' · Check!' : '');
+  if (view.rematch && view.you) status += view.rematch === view.you ? ' · Rematch requested' : ' · Friend wants a rematch';
+  if (view.drawOffer && view.drawOffer === view.you && !view.result) status += ' · Draw offered';
+  $('status').textContent = status;
+
+  const player = !!view.you, live = player && both && !view.result;
+  $('invite').classList.toggle('hidden', both);
+  $('offer').classList.toggle('hidden', !(live && view.drawOffer && view.drawOffer !== view.you));
+  $('drawBtn').classList.toggle('hidden', !live || !!view.drawOffer);
+  $('resignBtn').classList.toggle('hidden', !live);
+  $('rematchBtn').classList.toggle('hidden', !(player && view.result && view.rematch !== view.you));
+
+  const list = $('moves');
+  list.innerHTML = '';
+  for (let i = 0; i < view.moves.length; i += 2) {
+    const s = document.createElement('span');
+    s.textContent = (i / 2 + 1) + '. ' + view.moves[i] + ' ' + (view.moves[i + 1] || '');
+    list.appendChild(s);
+  }
+  list.classList.toggle('hidden', !view.moves.length);
+  list.scrollTop = list.scrollHeight;
+}
+
+// Name, online dot and captured pieces for one side.
+function fillBar(pos, color) {
+  const el = $(pos + 'Name');
+  el.innerHTML = '';
+  const dot = document.createElement('span');
+  dot.className = 'dot' + (view.online[color] ? ' on' : '');
+  const who = !view.joined[color] ? 'Waiting…' : view.you ? (view.you === color ? 'You' : 'Friend') : 'Player';
+  el.append(dot, who + ' (' + (color === 'w' ? 'White' : 'Black') + ')');
+
+  const enemy = color === 'w' ? 'b' : 'w';
+  const full = { q: 1, r: 2, b: 2, n: 2, p: 8 };
+  let text = '';
+  for (const t in full) {
+    const left = state.board.filter(p => p === (enemy === 'w' ? t.toUpperCase() : t)).length;
+    text += glyph(t).repeat(Math.max(0, full[t] - left));
+  }
+  $(pos + 'Taken').textContent = text;
+}
+
+$('create').onclick = async () => { const d = await api('create'); if (d) enter(d); };
+$('join').onclick = () => join($('code').value);
+$('code').onkeydown = e => { if (e.key === 'Enter') join($('code').value); };
+$('flip').onclick = () => { flipped = !flipped; render(); };
+$('leave').onclick = home;
+$('promo').onclick = e => { if (e.target === $('promo')) $('promo').classList.add('hidden'); };
+$('share').onclick = async () => {
+  const link = location.origin + '/?game=' + room;
+  try {
+    if (navigator.share) await navigator.share({ title: 'Play chess with me', url: link });
+    else { await navigator.clipboard.writeText(link); showError('Link copied. Send it to your friend.'); }
+  } catch (e) { if (e.name !== 'AbortError') prompt('Copy this link', link); }
+};
+for (const b of document.querySelectorAll('[data-act]')) {
+  b.onclick = () => {
+    const type = b.dataset.act;
+    if (type === 'resign' && !confirm('Resign this game?')) return;
+    api('action', { room, token, type });
+  };
+}
+// Stops the free host from sleeping while someone has the game open.
+setInterval(() => { if (room) fetch('/api/ping').catch(() => {}); }, 5 * 60 * 1000);
+
+const invited = new URLSearchParams(location.search).get('game');
+if (invited) join(invited);
+</script>
+</body>
+</html>
