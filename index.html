@@ -158,6 +158,45 @@
   .mark.book { color: #c5a27b; } .mark.forced { color: #999; } .mark.inaccuracy { color: #f0c13c; }
   .mark.miss { color: #ff8a72; } .mark.mistake { color: #ff9d3c; }
 
+  /* Game review */
+  #openReport { background: #7fb24a; color: #fff; font-weight: 800; font-size: 1.15rem; }
+  #report { position: fixed; inset: 0; z-index: 3; background: #262421; overflow-y: auto; color: #ddd; }
+  #report .sheet { max-width: 560px; margin: 0 auto; padding: 0 14px 14px; }
+  #report header { display: flex; align-items: center; justify-content: space-between; }
+  #report header button, #report header span { width: 40px; font-size: 1.7rem; }
+  #report h2 { margin: 14px 0; font-size: 1.4rem; }
+  .talk { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .coachface { font-size: 2.6rem; width: 64px; height: 64px; flex: none; border-radius: 50%; background: #7fb24a; color: #fff; display: flex; align-items: center; justify-content: center; }
+  .talk p { flex: 1; margin: 0; background: #fff; color: #222; border-radius: 12px; padding: 12px 14px; font-weight: 600; }
+  #report svg { display: block; width: 100%; height: 90px; background: #4b4947; border-radius: 6px; }
+  #report progress { width: 100%; accent-color: #7fb24a; }
+  #report table { width: 100%; border-collapse: collapse; margin-top: 12px; text-align: center; }
+  #report th { text-align: left; padding: 8px 4px; font-size: .95rem; }
+  #report td { padding: 6px 4px; font-weight: 800; font-size: 1.15rem; }
+  #report .head td { font-size: .95rem; }
+  #report .big-row { border-top: 1px solid #444; border-bottom: 1px solid #444; }
+  #report .big-row td:nth-child(2), #report .big-row td:nth-child(4) { background: #4b4947; border: 6px solid #262421; border-radius: 10px; font-size: 1.4rem; padding: 10px; }
+  #report .big-row td:nth-child(2) { background: #f1f1ee; color: #222; }
+  .dotmark { display: inline-flex; width: 30px; height: 30px; border-radius: 50%; align-items: center; justify-content: center; color: #fff; font-size: .95rem; }
+  .dotmark.brilliant { background: #1baca6; } .dotmark.great { background: #5c8bb0; } .dotmark.best { background: #6f9e34; }
+  .dotmark.excellent { background: #86a84a; } .dotmark.good { background: #77915f; } .dotmark.book { background: #a88865; }
+  .dotmark.inaccuracy { background: #c99a1c; } .dotmark.mistake { background: #e07b25; } .dotmark.miss { background: #dd6b55; } .dotmark.blunder { background: #ca3431; }
+  tr.brilliant td { color: #2fd0c4; } tr.great td { color: #7fb4de; } tr.best td, tr.excellent td { color: #8fc247; } tr.good td { color: #9ab282; }
+  tr.book td { color: #c5a27b; } tr.inaccuracy td { color: #f0c13c; } tr.mistake td { color: #ff9d3c; } tr.miss td { color: #ff8a72; } tr.blunder td { color: #ff5a52; }
+  .note { font-size: .8rem; text-align: center; color: #999; }
+  #startReview { position: sticky; bottom: 10px; width: 100%; margin-top: 12px; padding: 16px; border-radius: 12px; background: #7fb24a; color: #fff; font-weight: 800; font-size: 1.25rem; }
+  #coach { order: 6; background: #262421; border-radius: 8px; overflow: hidden; margin: 4px 0; }
+  .coachhead { padding: 10px 12px; font-weight: 800; color: #fff; background: #4b4947; }
+  .coachhead.brilliant { background: #1baca6; } .coachhead.great { background: #5c8bb0; } .coachhead.best, .coachhead.excellent { background: #6f9e34; }
+  .coachhead.inaccuracy { background: #c99a1c; } .coachhead.mistake { background: #e07b25; } .coachhead.miss { background: #dd6b55; } .coachhead.blunder { background: #ca3431; }
+  #coach p { margin: 0; padding: 10px 12px; min-height: 2.6em; }
+  .coachbtns { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px 8px; }
+  .coachbtns button { flex: 1 0 28%; background: #3a3836; border-radius: 6px; padding: 10px 6px; font-weight: 700; }
+  #game.studying .clock, #game.studying #insight, #game.studying #controls { display: none; }
+  #board { position: relative; }
+  svg.arrow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; fill: #15781bcc; }
+  svg.arrow .shaft { fill: none; stroke: #15781bcc; stroke-width: .18; stroke-linecap: round; }
+
   /* Smooth motion */
   @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
   @keyframes pop { 0% { transform: scale(0); } 70% { transform: scale(1.2); } 100% { transform: scale(1); } }
@@ -229,6 +268,7 @@
   <div id="side">
     <div class="clock" id="clockTop"><div class="time"></div><button id="more" title="Give 15 seconds">+</button></div>
     <div class="player" id="playerTop"></div>
+    <div id="coach" class="hidden"></div>
     <div id="nav">
       <button id="first" aria-label="First move"><svg viewBox="0 0 24 24"><path d="M4 5h2v14H4zM13 5v14l-7-7zM21 5v14l-8-7z"/></svg></button>
       <button id="prev" aria-label="Previous move"><svg viewBox="0 0 24 24"><path d="M7 5h2v14H7zM18 5v14l-9-7z"/></svg></button>
@@ -251,11 +291,19 @@
         <button data-act="draw" id="draw" aria-label="Offer draw">½</button>
         <button data-act="resign" id="resign" aria-label="Resign"><svg viewBox="0 0 24 24"><path d="M5 3h2v1c5-2 7 2 13 0v11c-6 2-8-2-13 0v7H5zm2 3v7c4-1.500 7 1.500 11 .5V6.500c-4 1-7-2-11-.5z"/></svg></button>
       </div>
-      <div id="endBtns"><button class="big" id="rematch" data-act="rematch">REMATCH</button><button class="big" id="newOpp">NEW OPPONENT</button></div>
+      <div id="endBtns"><button class="big" id="openReport">GAME REVIEW</button><button class="big" id="rematch" data-act="rematch">REMATCH</button><button class="big" id="newOpp">NEW OPPONENT</button></div>
     </div>
     <div class="player" id="playerBottom"></div>
     <div id="firstMove"></div>
     <div class="clock" id="clockBottom"><div class="time"></div></div>
+  </div>
+</section>
+
+<section id="report" class="hidden" role="dialog" aria-label="Game Review">
+  <div class="sheet">
+    <header><button id="closeReport" aria-label="Back">←</button><h2>Game Review</h2><span></span></header>
+    <div id="reportBody"></div>
+    <button id="startReview">Start Review</button>
   </div>
 </section>
 
@@ -545,7 +593,7 @@ function finished(fen) {
 }
 
 async function review() {
-  if (busy || !view || !reviewOn) return;
+  if (busy || !view || !showing()) return;
   const last = view.history.length - 1;
   // What is on screen comes first, then any older positions.
   const wanted = [ply, ply - 1, last, last - 1].concat(view.history.map((_, i) => i))
@@ -620,7 +668,7 @@ function classify(n) {
   return memo[id] = loss < 0.1 ? 'inaccuracy' : loss < 0.2 ? 'mistake' : 'blunder';
 }
 
-const labelAt = n => reviewOn && view && n ? classify(n) : null;
+const labelAt = n => showing() && view && n ? classify(n) : null;
 
 function summary() {
   return ['w', 'b'].map((c, side) => {
@@ -634,8 +682,8 @@ function summary() {
 // The column beside the board: white's share of the winning chances.
 function drawBar() {
   const bar = $('bar');
-  bar.classList.toggle('hidden', !reviewOn);
-  $('odds').classList.toggle('hidden', !reviewOn);
+  bar.classList.toggle('hidden', !showing());
+  $('odds').classList.toggle('hidden', !showing());
   bar.classList.toggle('flipped', bottomColor() === 'b');
   const e = evals[view.history[ply].fen];
   if (!e) return; // keep the last value while the engine is thinking
@@ -656,6 +704,255 @@ function drawBar() {
   number.className = cp >= 0 ? 'w' : 'b';
   $('odds').textContent = 'Winning chances · White ' + Math.round(white * 100) + '% · Black ' + (100 - Math.round(white * 100)) + '% · ' + engineName;
 }
+
+/* ---- Game review ---- */
+let reportOpen = false, studying = false, retry = null, peek = 0;
+const showing = () => reviewOn || reportOpen || studying;
+const ORDER = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'];
+const BAD = ['inaccuracy', 'mistake', 'miss', 'blunder'];
+const NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+const title = word => word[0].toUpperCase() + word.slice(1);
+const make = (tag, cls, text) => { const el = document.createElement(tag); if (cls) el.className = cls; if (text !== undefined) el.textContent = text; return el; };
+
+const whiteCp = i => {
+  const e = evals[view.history[i].fen];
+  return !e ? null : Rules.parse(view.history[i].fen).turn === 'w' ? e.cp : -e.cp;
+};
+const analysed = () => view.history.filter(h => evals[h.fen]).length;
+
+// Accuracy of one move from the winning chances it gave away (the formula Lichess publishes).
+function moveAccuracy(n) {
+  if (classify(n) === 'book') return 100;
+  const white = n % 2 === 1, a = whiteCp(n - 1), b = whiteCp(n);
+  if (a === null || b === null) return null;
+  const drop = Math.max(0, chance(white ? a : -a) - chance(white ? b : -b)) * 100;
+  return Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * drop) - 3.1669));
+}
+
+function stats(color) {
+  const mine = view.moves.map((_, i) => i + 1).filter(n => (n % 2 === 1) === (color === 'w'));
+  const count = {}, scores = [];
+  for (const n of mine) {
+    const label = classify(n), score = moveAccuracy(n);
+    if (label) count[label] = (count[label] || 0) + 1;
+    if (score !== null) scores.push(score);
+  }
+  const accuracy = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
+  // A rough guess from accuracy alone. It is not an official rating.
+  let rating = null;
+  if (scores.length >= 8) {
+    const points = [[0, 100], [50, 400], [60, 700], [70, 1000], [80, 1400], [90, 1900], [95, 2200], [100, 2500]];
+    const i = points.findIndex(p => p[0] >= accuracy), [x1, y1] = points[Math.max(0, i - 1)], [x2, y2] = points[Math.max(1, i)];
+    rating = Math.round((y1 + (y2 - y1) * (accuracy - x1) / (x2 - x1)) / 50) * 50;
+  }
+  return { count, accuracy, rating };
+}
+
+function biggestSwing() {
+  let worst = null;
+  for (let n = 1; n <= view.moves.length; n++) {
+    if (!BAD.includes(classify(n))) continue;
+    const a = whiteCp(n - 1), b = whiteCp(n);
+    const drop = n % 2 === 1 ? chance(a) - chance(b) : chance(b) - chance(a);
+    if (!worst || drop > worst.drop) worst = { n, drop };
+  }
+  return worst && worst.n;
+}
+
+const moveName = n => Math.ceil(n / 2) + (n % 2 ? '. ' : '… ') + view.moves[n - 1];
+
+function verdict() {
+  const r = view.result, you = view.you;
+  let text = !r.winner ? 'The game ended in a draw.' : !you ? COLOR[r.winner] + ' won the game.' : r.winner === you ? 'You won!' : 'You lost this one.';
+  if (r.reason === 'checkmate') text += ' It ended in checkmate.';
+  const turn = biggestSwing();
+  return text + (turn ? ' The biggest slip was ' + moveName(turn) + '.' : ' No big slips found. Well played.');
+}
+
+// White's winning chances through the game. Tap it to jump to that moment.
+function graph() {
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+  const count = view.history.length - 1 || 1;
+  let last = .5;
+  const y = view.history.map((_, i) => { const cp = whiteCp(i); if (cp !== null) last = chance(cp); return 100 - last * 100; });
+  const add = (tag, attrs) => { const el = document.createElementNS(NS, tag); for (const k in attrs) el.setAttribute(k, attrs[k]); svg.appendChild(el); return el; };
+  add('path', { d: 'M0 100' + y.map((v, i) => 'L' + (i / count * 1000) + ' ' + v).join('') + 'L1000 100Z', fill: '#f1f1ee' });
+  add('line', { x1: 0, x2: 1000, y1: 50, y2: 50, stroke: '#8886', 'vector-effect': 'non-scaling-stroke' });
+  const colors = { brilliant: '#1baca6', great: '#5c8bb0', mistake: '#e07b25', miss: '#dd6b55', blunder: '#ca3431' };
+  for (let n = 1; n <= view.moves.length; n++) {
+    const color = colors[classify(n)];
+    if (color) add('line', { x1: n / count * 1000, x2: n / count * 1000, y1: y[n], y2: y[n] + .01, stroke: color, 'stroke-width': 9, 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke' });
+  }
+  svg.setAttribute('viewBox', '0 0 1000 100');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.onclick = e => {
+    const box = svg.getBoundingClientRect();
+    startReview(Math.round((e.clientX - box.left) / box.width * count));
+  };
+  return svg;
+}
+
+function drawReport() {
+  if (!reportOpen) return;
+  const done = analysed(), total = view.history.length, ready = done === total;
+  const body = $('reportBody');
+  body.replaceChildren();
+  const talk = make('div', 'talk');
+  talk.append(make('span', 'coachface', '♞\uFE0E'), make('p', '', ready ? verdict() : 'Analyzing your game… ' + done + ' of ' + total));
+  const progress = make('progress');
+  progress.max = total; progress.value = done;
+  body.append(talk, ready ? graph() : progress);
+
+  const sides = [stats('w'), stats('b')];
+  const table = make('table');
+  const row = (name, left, middle, right, cls) => {
+    const tr = make('tr', cls);
+    tr.append(make('th', '', name), make('td', '', left), make('td', '', middle), make('td', '', right));
+    table.appendChild(tr);
+    return tr;
+  };
+  const player = c => view.you === c ? 'You' : local ? 'Computer ' + local.level : view.you ? 'Friend' : COLOR[c];
+  row('Players', player('w'), '', player('b'), 'head');
+  row('Accuracy', ...[sides[0], null, sides[1]].map(x => !x ? '' : ready && x.accuracy !== null ? x.accuracy.toFixed(1) : '…'), 'big-row');
+  for (const type of ORDER) {
+    const tr = row(title(type), sides[0].count[type] || 0, '', sides[1].count[type] || 0, 'type ' + type);
+    tr.children[2].appendChild(make('span', 'dotmark ' + type, TYPES[type][0]));
+  }
+  row('Est. rating', ...[sides[0], null, sides[1]].map(x => !x ? '' : ready && x.rating ? x.rating : '–'), 'big-row');
+  body.append(table);
+  if (ready && sides.some(x => !x.rating)) body.append(make('p', 'note', 'A rating needs at least 8 moves from that player.'));
+  $('startReview').disabled = !ready;
+  $('startReview').textContent = ready ? 'Start Review' : 'Analyzing…';
+}
+
+function openReport() {
+  if (!view || !view.result || !view.moves.length) return;
+  reportOpen = true; studying = false; retry = null; peek = 0;
+  $('report').classList.remove('hidden');
+  render();
+  review();
+}
+
+function closeStudy() {
+  reportOpen = studying = false; retry = null; peek = 0;
+  $('report').classList.add('hidden');
+  $('coach').classList.add('hidden');
+  $('game').classList.remove('studying');
+}
+
+function startReview(n) {
+  closeStudy();
+  studying = true;
+  go(Math.max(1, Math.min(view.moves.length, n)));
+}
+
+const bestOf = n => {
+  const e = evals[view.history[n - 1].fen];
+  if (!e || !e.lines[0]) return null;
+  const s = Rules.parse(view.history[n - 1].fen), uci = e.lines[0].uci;
+  const m = Rules.legal(s).find(x => Rules.name(x.from) + Rules.name(x.to) + (x.promo || '') === uci);
+  return m && { uci, san: Rules.san(s, m), from: uci.slice(0, 2), to: uci.slice(2, 4) };
+};
+
+// Plain reasons, worked out from the position itself.
+function explain(n) {
+  const label = classify(n), best = bestOf(n), out = [];
+  if (!label) return 'Still analyzing this move…';
+  const before = evals[view.history[n - 1].fen], after = evals[view.history[n].fen];
+  const s = Rules.parse(view.history[n].fen);
+  const who = view.you && (n % 2 === 1 ? 'w' : 'b') === view.you ? 'your' : 'the';
+  if (BAD.includes(label) && after && after.lines[0]) {
+    const uci = after.lines[0].uci, reply = Rules.legal(s).find(x => Rules.name(x.from) + Rules.name(x.to) + (x.promo || '') === uci);
+    if (after.cp > MATE - 1000) out.push('This allows a forced checkmate.');
+    else if (reply && taken(s, reply) && exchange(s, reply.to) >= 2)
+      out.push(Rules.san(s, reply) + ' now wins ' + who + ' ' + NAMES[(s.board[reply.to] || 'p').toLowerCase()] + '.');
+    if (before && before.cp > MATE - 1000) out.push('There was a forced checkmate.');
+  }
+  if (label === 'brilliant') out.push('A piece is offered, and the position stays strong.');
+  if (label === 'great') out.push('This was the one move that kept the position.');
+  if (label === 'book') out.push('A well-known opening move.');
+  if (best && !['book', 'forced', 'best', 'great', 'brilliant'].includes(label)) out.push('Best was ' + best.san + '.');
+  return out.join(' ');
+}
+
+function drawCoach() {
+  const box = $('coach');
+  box.classList.toggle('hidden', !studying);
+  $('game').classList.toggle('studying', studying);
+  if (!studying) return;
+  box.replaceChildren();
+  const n = retry ? retry.n : peek || ply, label = n ? classify(n) : null;
+  const head = make('div', 'coachhead ' + (label || ''));
+  head.textContent = retry ? 'Retry: find a better move than ' + view.moves[n - 1]
+    : peek ? 'Best move: ' + (bestOf(n)?.san || '…')
+    : !n ? 'Start of the game' : label ? TYPES[label][0] + '  ' + view.moves[n - 1] + ' ' + TYPES[label][1] : view.moves[n - 1];
+  const text = make('p', '', retry ? retry.message : peek ? 'The arrow shows what to play instead.' : n ? explain(n) : 'Tap Next to begin.');
+  const buttons = make('div', 'coachbtns');
+  const button = (name, action, off) => { const b = make('button', '', name); b.onclick = action; b.disabled = !!off; buttons.appendChild(b); };
+  const mistakes = view.moves.map((_, i) => i + 1).filter(i => BAD.includes(classify(i)) && (!view.you || (i % 2 === 1 ? 'w' : 'b') === view.you));
+  const next = mistakes.find(i => i > (n || 0)) || mistakes[0];
+  if (retry || peek) button('Back to move', () => go(n));
+  if (!retry && !peek && n && BAD.includes(label)) {
+    button('Show best', () => { go(n - 1); peek = n; render(); });
+    button('Retry', () => { go(n - 1); retry = { n, message: 'Make your move on the board.' }; render(); });
+  }
+  if (!retry && !peek) button('Next ▶', () => go(ply + 1), latest());
+  button('Next mistake', () => go(next), !next);
+  button('Report', openReport);
+  button('Exit', () => { closeStudy(); go(view.moves.length); });
+  box.append(head, text, buttons);
+}
+
+async function tryMove(from, to) {
+  const job = retry, s = Rules.parse(view.history[job.n - 1].fen), best = bestOf(job.n);
+  const m = Rules.legal(s).find(x => Rules.name(x.from) === from && Rules.name(x.to) === to && (!x.promo || x.promo === 'q'));
+  if (!m) return false;
+  const san = Rules.san(s, m);
+  selected = null;
+  if (best && best.from === from && best.to === to) job.message = '✓ ' + san + ' is correct. That is the best move!';
+  else {
+    job.message = 'Checking ' + san + '…';
+    render();
+    const fen = Rules.toFen(Rules.apply(s, m));
+    let result = finished(fen);
+    if (!result) { const lines = await engine(fen); result = { cp: lines[0] ? lines[0].cp : 0, lines }; }
+    const loss = chance(evals[view.history[job.n - 1].fen].cp) - chance(-result.cp);
+    job.message = loss < 0.05 ? '✓ ' + san + ' is also a good move!' : '✕ ' + san + ' is not quite it. Try again.';
+  }
+  if (retry === job) render();
+  return true;
+}
+
+function retryTap(square) {
+  const s = Rules.parse(view.history[retry.n - 1].fen), p = pieceAt(s.board, square);
+  if (selected && Rules.legal(s).some(m => Rules.name(m.from) === selected && Rules.name(m.to) === square)) return tryMove(selected, square);
+  selected = p && Rules.colorOf(p) === s.turn && selected !== square ? square : null;
+  drawBoard();
+}
+
+// Green arrow for the best move.
+function drawArrow() {
+  $('board').querySelector('svg.arrow')?.remove();
+  const best = peek && bestOf(peek);
+  if (!best) return;
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'arrow');
+  svg.setAttribute('viewBox', '0 0 8 8');
+  const centre = sq => { const el = squares.indexOf(squareEl(sq)); return [el % 8 + .5, Math.floor(el / 8) + .5]; };
+  const [x1, y1] = centre(best.from), [x2, y2] = centre(best.to), angle = Math.atan2(y2 - y1, x2 - x1);
+  const at = (back, side) => (x2 - back * Math.cos(angle) - side * Math.sin(angle)) + ' ' + (y2 - back * Math.sin(angle) + side * Math.cos(angle));
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('d', `M${x1} ${y1}L${at(.4, 0)}`);
+  path.setAttribute('class', 'shaft');
+  const head = document.createElementNS(NS, 'path');
+  head.setAttribute('d', `M${at(0, 0)}L${at(.45, .3)}L${at(.45, -.3)}Z`);
+  svg.append(path, head);
+  $('board').appendChild(svg);
+}
+
+$('openReport').onclick = openReport;
+$('closeReport').onclick = () => { closeStudy(); render(); };
+$('startReview').onclick = () => startReview(1);
 
 /* ---- Play against the computer (runs entirely on this phone) ---- */
 // Levels: Stockfish skill, positions searched, and how often it plays a random move.
@@ -849,7 +1146,7 @@ async function poll(mine) {
 }
 
 const connect = () => poll(++session);
-const disconnect = () => { session++; botRun++; local = null; premove = null; pending = 0; shownBefore = null; endDrag(); clearTimeout(poller); };
+const disconnect = () => { closeStudy(); session++; botRun++; local = null; premove = null; pending = 0; shownBefore = null; endDrag(); clearTimeout(poller); };
 document.addEventListener('visibilitychange', () => { if (room && !local && !document.hidden) connect(); });
 
 async function act(path, body) {
@@ -994,7 +1291,7 @@ function drawBoard() {
   const shown = Rules.parse(view.history[ply].fen);
   const last = view.history[ply].last;
   const bottom = bottomColor();
-  const targets = !selected || !latest() ? [] : canPremove() ? premoveTargets(selected)
+  const targets = !selected || (!latest() && !retry) ? [] : canPremove() && !retry ? premoveTargets(selected)
     : Rules.legal(shown).filter(m => Rules.name(m.from) === selected).map(m => Rules.name(m.to));
   const checked = Rules.inCheck(shown, shown.turn) ? shown.board.indexOf(shown.turn === 'w' ? 'K' : 'k') : -1;
   for (let n = 0; n < 64; n++) {
@@ -1083,6 +1380,7 @@ $('board').addEventListener('pointerdown', e => {
   const square = el.dataset.square;
   endDrag();
   const early = canPremove();
+  if (retry) { retryTap(square); return; }
   if (!myTurn() && !early) return;
   if (!ownPiece(square) || (early && selected && premoveTargets(selected).includes(square))) { tap(square); return; }
   if (early) premove = null;
@@ -1205,11 +1503,17 @@ function render() {
   if (latest()) list.scrollTop = list.scrollHeight;
   $('first').disabled = $('prev').disabled = ply === 0;
   $('next').disabled = $('end').disabled = latest();
+  $('openReport').classList.toggle('hidden', !over || !view.moves.length);
+  if (!over && (reportOpen || studying)) closeStudy(); // a rematch has started
   drawBar();
+  drawCoach();
+  drawArrow();
+  drawReport();
   tick();
 }
 
 function go(n) {
+  retry = null; peek = 0;
   setTimeout(review);
   ply = Math.max(0, Math.min(view.moves.length, n));
   selected = null;
