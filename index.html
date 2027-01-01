@@ -1571,4 +1571,614 @@ function premoveTargets(from) {
   if (!p) return [];
   const type = p.toLowerCase(), x = from.charCodeAt(0) - 97, y = +from[1], up = Rules.colorOf(p) === 'w' ? 1 : -1;
   const start = up === 1 ? 2 : 7, home = up === 1 ? 1 : 8, out = [];
-  
+  for (let i = 0; i < 64; i++) {
+    const to = Rules.name(i), dx = to.charCodeAt(0) - 97 - x, dy = +to[1] - y, ax = Math.abs(dx), ay = Math.abs(dy);
+    if (!dx && !dy) continue;
+    const diagonal = ax === ay, straight = !dx || !dy;
+    const ok = type === 'n' ? ax * ay === 2 : type === 'b' ? diagonal : type === 'r' ? straight : type === 'q' ? diagonal || straight
+      : type === 'k' ? Math.max(ax, ay) === 1 || (from === 'e' + home && !dy && ax === 2)
+      : ax <= 1 && dy === up || (!dx && dy === 2 * up && y === start);
+    if (ok) out.push(to);
+  }
+  return out;
+}
+
+function tapPremove(square) {
+  if (selected && premoveTargets(selected).includes(square)) {
+    premove = { from: selected, to: square };
+    selected = null;
+    sound('premove');
+  } else {
+    premove = null;
+    selected = ownPiece(square) && selected !== square ? square : null;
+  }
+  drawBoard();
+  return !!premove;
+}
+
+function runPremove() {
+  if (!premove || !myTurn()) return;
+  const { from, to } = premove;
+  premove = null;
+  const options = legalTo(from, to);
+  if (options.length) playMove(from, to, options[0].promo ? 'q' : undefined); // a premoved promotion makes a queen
+  else drawBoard();
+}
+
+// Returns true if a move was played. "dropped" means the piece was dragged there, so don't slide it again.
+function tap(square, dropped) {
+  if (canPremove()) return tapPremove(square);
+  if (!myTurn()) return false;
+  const options = selected ? legalTo(selected, square) : [];
+  if (options.length) {
+    const from = selected;
+    selected = null;
+    if (options[0].promo) { drawBoard(); askPromotion(from, square); }
+    else playMove(from, square, undefined, dropped);
+    return true;
+  }
+  selected = ownPiece(square) && selected !== square ? square : null;
+  drawBoard();
+  return false;
+}
+
+// Show my move at once, then confirm it with the server. If the server refuses, put it back.
+let pending = 0;
+async function playMove(from, to, promo, dropped) {
+  if (local) return localMove(from, to, promo, dropped);
+  const m = legalTo(from, to).find(x => !x.promo || x.promo === promo);
+  if (!m) return;
+  const before = view, mine = session;
+  const next = Rules.apply(state, m), fen = Rules.toFen(next), san = Rules.san(state, m);
+  const clock = { w: view.clock.w, b: view.clock.b, running: null };
+  if (view.clock.running) clock[view.you] = Math.max(0, clock[view.you] - (Date.now() - received)) + view.tc.inc * 1000;
+  if (view.moves.length >= 1 && view.tc.base) clock.running = next.turn;
+  view = Object.assign({}, view, { fen, clock, moves: view.moves.concat(san), history: view.history.concat({ fen, last: [from, to] }),
+    firstMove: view.moves.length < 1 ? 30000 : null, drawOffer: view.drawOffer === view.you ? view.drawOffer : null });
+  state = next; received = Date.now(); ply = view.moves.length; pending = ply;
+  if (dropped) skipSlide = true;
+  soundFor(before);
+  render();
+  review();
+  const data = await api('move', { room, token, from, to, promo });
+  if (mine !== session) return;
+  pending = 0;
+  if (data) return apply(data);
+  shownBefore = null; view = before; state = Rules.parse(view.fen); received = Date.now(); ply = view.moves.length; selected = null;
+  render();
+  connect();
+}
+
+function askPromotion(from, to) {
+  const box = $('promo').firstElementChild;
+  box.innerHTML = '';
+  for (const promo of 'qrbn') {
+    const b = document.createElement('button');
+    b.setAttribute('aria-label', ROLE[promo]);
+    b.appendChild(piece(view.you === 'w' ? promo.toUpperCase() : promo));
+    b.onclick = () => { $('promo').classList.add('hidden'); playMove(from, to, promo); };
+    box.appendChild(b);
+  }
+  $('promo').classList.remove('hidden');
+}
+
+const bottomColor = () => {
+  const mine = view.you || 'w';
+  return flipped ? (mine === 'w' ? 'b' : 'w') : mine;
+};
+
+/* The 64 squares are created once and only updated, which keeps the board steady. */
+const squares = [];
+for (let n = 0; n < 64; n++) { const el = document.createElement('div'); squares.push(el); $('board').appendChild(el); }
+const squareEl = name => squares.find(el => el.dataset.square === name);
+let shownBefore = null, skipSlide = false, drag = null;
+
+function drawBoard() {
+  const node = preview || view.history[ply];
+  const shown = Rules.parse(node.fen);
+  const last = node.last;
+  const bottom = bottomColor();
+  const targets = !selected || (!latest() && !retry) ? [] : canPremove() && !retry ? premoveTargets(selected)
+    : Rules.legal(shown).filter(m => Rules.name(m.from) === selected).map(m => Rules.name(m.to));
+  const checked = Rules.inCheck(shown, shown.turn) ? shown.board.indexOf(shown.turn === 'w' ? 'K' : 'k') : -1;
+  for (let n = 0; n < 64; n++) {
+    const i = bottom === 'w' ? n : 63 - n;
+    const square = Rules.name(i), p = shown.board[i], el = squares[n];
+    let cls = 'sq ' + ((Math.floor(i / 8) + i % 8) % 2 ? 'dark' : 'light');
+    if (last && last.includes(square)) cls += ' last';
+    if (selected === square) cls += ' sel';
+    if (i === checked) cls += ' check';
+    if (targets.includes(square)) cls += p ? ' hint cap' : ' hint';
+    if (p && Rules.colorOf(p) === view.you && (myTurn() || canPremove())) cls += ' mine';
+    if (canPremove() && targets.includes(square)) cls += ' pre';
+    if (premove && (premove.from === square || premove.to === square)) cls += ' premove';
+    if (drag && drag.moved && drag.from === square) cls += ' dragging';
+    el.className = cls;
+    const mark = !preview && last && last[1] === square ? labelAt(ply) : null;
+    const key = [square, p, n].join();
+    el.dataset.square = square;
+    let badge = el.querySelector('.badge');
+    if (badge && badge.dataset.mark !== mark) { badge.remove(); badge = null; }
+    if (mark && !badge) {
+      badge = document.createElement('span');
+      badge.className = 'badge ' + mark;
+      badge.dataset.mark = mark;
+      badge.textContent = TYPES[mark][0];
+      el.appendChild(badge);
+    }
+    if (el.dataset.key === key) continue;
+    el.dataset.key = key;
+    for (const old of el.querySelectorAll('piece, .coord')) old.remove();
+    if (p) el.appendChild(piece(p));
+    const label = (c, text) => { const t = document.createElement('span'); t.className = 'coord ' + c; t.textContent = text; el.appendChild(t); };
+    if (n % 8 === 7) label('r', square[1]);
+    if (n >= 56) label('f', square[0]);
+  }
+  animate(shown, bottom);
+  drawSketch();
+}
+
+function slide(a, b) {
+  const start = squareEl(a), end = squareEl(b), el = end.querySelector('piece');
+  if (!el) return;
+  const x = start.offsetLeft - end.offsetLeft, y = start.offsetTop - end.offsetTop;
+  el.animate([{ transform: `translate(${x}px, ${y}px)`, zIndex: 3 }, { transform: 'translate(0, 0)', zIndex: 3 }],
+    { duration: calm ? 0 : 280, easing: 'cubic-bezier(.25, .8, .25, 1)' });
+}
+
+// Slide pieces when the board steps one move forward or back.
+function animate(shown, bottom) {
+  if (preview) {
+    shownBefore = null;
+    if (preview.last && !preview.slid) { preview.slid = true; slide(...preview.last); }
+    return;
+  }
+  const old = shownBefore;
+  shownBefore = { game: room + ':' + view.game, ply, bottom, board: shown.board };
+  const skip = skipSlide;
+  skipSlide = false;
+  if (!old || old.game !== shownBefore.game || old.bottom !== bottom || Math.abs(ply - old.ply) !== 1) return;
+  const forward = ply > old.ply;
+  const step = view.history[forward ? ply : old.ply];
+  if (!step || !step.last) return;
+  const [from, to] = step.last;
+  if (!skip) forward ? slide(from, to) : slide(to, from);
+  if (pieceAt(shown.board, forward ? to : from)?.toLowerCase() === 'k' && Math.abs(from.charCodeAt(0) - to.charCodeAt(0)) === 2) {
+    const rank = from[1], short = to[0] === 'g';
+    const a = (short ? 'h' : 'a') + rank, b = (short ? 'f' : 'd') + rank;
+    forward ? slide(a, b) : slide(b, a);
+  }
+  if (!forward) return;
+  // Fade out whatever was captured (including en passant).
+  for (let i = 0; i < 64; i++) {
+    const name = Rules.name(i), gone = old.board[i];
+    if (!gone || name === from || (shown.board[i] && name !== to)) continue;
+    if (name !== to && pieceAt(shown.board, to)?.toLowerCase() !== 'p') continue;
+    const ghost = piece(gone);
+    squareEl(name).appendChild(ghost);
+    ghost.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.6)' }],
+      { duration: calm ? 0 : 260, easing: 'ease-in' }).onfinish = () => ghost.remove();
+  }
+}
+
+/* ---- Tap or drag ---- */
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function endDrag() {
+  if (drag && drag.ghost) drag.ghost.remove();
+  for (const el of squares) el.classList.remove('dragging');
+  drag = null;
+}
+
+$('board').addEventListener('pointerdown', e => {
+  const el = e.target.closest('.sq');
+  if (!el || !view || !e.isPrimary || e.button > 0) return;
+  const square = el.dataset.square;
+  endDrag();
+  if (sketching) { sketchFrom = { id: e.pointerId, square }; return; }
+  const early = canPremove();
+  if (retry) { retryTap(square); return; }
+  if (!myTurn() && !early) return;
+  if (!ownPiece(square) || (early && selected && premoveTargets(selected).includes(square))) { tap(square); return; }
+  if (early) premove = null;
+  const again = selected === square;
+  selected = square;
+  drawBoard();
+  drag = { id: e.pointerId, from: square, x: e.clientX, y: e.clientY, again, moved: false, ghost: null };
+});
+
+window.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (!drag.moved) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
+    const size = squares[0].offsetWidth;
+    drag.moved = true;
+    drag.ghost = piece(pieceAt(state.board, drag.from));
+    drag.ghost.classList.add('ghost');
+    drag.ghost.style.width = drag.ghost.style.height = size + 'px';
+    document.body.appendChild(drag.ghost);
+    squareEl(drag.from).classList.add('dragging');
+  }
+  const size = drag.ghost.offsetWidth;
+  drag.ghost.style.left = e.clientX - size / 2 + 'px';
+  drag.ghost.style.top = e.clientY - size / 2 + 'px';
+});
+
+window.addEventListener('pointerup', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const { moved, again, from } = drag;
+  endDrag();
+  if (!view) return;
+  if (!moved) { if (again) { selected = null; drawBoard(); } return; }
+  const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('#board .sq');
+  if (target && target.dataset.square !== from && selected === from &&
+      (canPremove() ? premoveTargets(from).includes(target.dataset.square) : legalTo(from, target.dataset.square).length))
+    tap(target.dataset.square, true);
+  else drawBoard();
+});
+window.addEventListener('pointercancel', () => { endDrag(); if (view) drawBoard(); });
+
+/* ---- Arrows for calculating (private to this phone) ---- */
+let sketching = false, sketchFrom = null, marks = [], marksFor = '', preview = null;
+const NS = 'http://www.w3.org/2000/svg';
+const shape = (parent, tag, attrs) => { const el = document.createElementNS(NS, tag); for (const k in attrs) el.setAttribute(k, attrs[k]); parent.appendChild(el); return el; };
+const centre = square => { const i = squares.indexOf(squareEl(square)); return [i % 8 + .5, Math.floor(i / 8) + .5]; };
+
+// Knight moves bend like an L (long side first); everything else is straight.
+function arrow(svg, from, to, color) {
+  const [x1, y1] = centre(from), [x2, y2] = centre(to), dx = x2 - x1, dy = y2 - y1;
+  const knight = Math.abs(dx * dy) === 2;
+  const bend = !knight ? [x1, y1] : Math.abs(dx) === 2 ? [x2, y1] : [x1, y2];
+  const first = knight ? bend : [x2, y2];
+  const unit = (ax, ay, bx, by) => { const n = Math.hypot(bx - ax, by - ay); return [(bx - ax) / n, (by - ay) / n]; };
+  const [sx, sy] = unit(x1, y1, ...first), [ex, ey] = unit(...bend, x2, y2);
+  const tip = [x2 + ex * .18, y2 + ey * .18];
+  const at = (back, side) => (tip[0] - ex * back - ey * side) + ' ' + (tip[1] - ey * back + ex * side);
+  const g = shape(svg, 'g', { opacity: .85 });
+  shape(g, 'path', { d: `M${x1 + sx * .36} ${y1 + sy * .36}` + (knight ? `L${bend[0]} ${bend[1]}` : '') + `L${at(.5, 0)}`, class: 'shaft', stroke: color, pathLength: 1 });
+  shape(g, 'path', { d: `M${at(0, 0)}L${at(.55, .42)}L${at(.55, -.42)}Z`, fill: color });
+}
+
+const INK = { orange: '#ffaa00', red: '#f2553d', green: '#6fa83a', blue: '#2f8fe0' };
+let ink = 'orange', movesMode = false, groups = 0;
+
+// Your own drawings: arrows and coloured squares. They clear when the position changes.
+function drawSketch() {
+  const key = [room, view.game, ply, view.history[ply].fen].join();
+  if (key !== marksFor) { marks = []; marksFor = key; }
+  $('board').querySelector('svg.sketch')?.remove();
+  for (const el of squares) el.classList.remove('hl-orange', 'hl-red', 'hl-green', 'hl-blue');
+  if (!marks.length) return;
+  const svg = shape($('board'), 'svg', { class: 'overlay sketch', viewBox: '0 0 8 8' });
+  for (const m of marks)
+    if (m.from === m.to) squareEl(m.from).classList.add('hl-' + m.color);
+    else arrow(svg, m.from, m.to, INK[m.color]);
+}
+
+// Squares are red when you draw in orange, like on chess.com; otherwise they match the arrow.
+const squareInk = () => ink === 'orange' ? 'red' : ink;
+
+// Every legal move of one piece, of either colour, as arrows with marked landing squares.
+function pieceMoves(square) {
+  const s = Rules.parse(view.history[ply].fen), p = pieceAt(s.board, square);
+  if (!p) return [];
+  if (Rules.colorOf(p) !== s.turn) { s.turn = Rules.colorOf(p); s.ep = null; }
+  const ends = [...new Set(Rules.legal(s).filter(m => Rules.name(m.from) === square).map(m => Rules.name(m.to)))];
+  return ends.flatMap(to => [{ from: square, to: to, color: ink }, { from: to, to: to, color: squareInk() }]);
+}
+
+function sketch(from, to) {
+  const group = ++groups, tapped = from === to;
+  if (tapped && movesMode && pieceAt(Rules.parse(view.history[ply].fen).board, from)) {
+    const had = marks.some(m => m.piece === from);
+    marks = marks.filter(m => m.piece !== from);
+    if (!had) marks.push(...pieceMoves(from).map(m => ({ ...m, group, piece: from })));
+  } else {
+    const color = tapped ? squareInk() : ink;
+    const at = marks.findIndex(m => m.from === from && m.to === to);
+    const same = at >= 0 && marks[at].color === color;
+    if (at >= 0) marks.splice(at, 1);
+    if (!same) marks.push({ from, to, color, group });
+  }
+  drawSketch();
+}
+
+window.addEventListener('pointerup', e => {
+  if (!sketchFrom || e.pointerId !== sketchFrom.id) return;
+  const from = sketchFrom.square, to = document.elementFromPoint(e.clientX, e.clientY)?.closest('#board .sq')?.dataset.square;
+  sketchFrom = null;
+  if (!to || !view) return;
+  sketch(from, to);
+});
+window.addEventListener('pointercancel', () => sketchFrom = null);
+
+function setSketch(on) {
+  sketching = on; selected = null; premove = null;
+  $('sketchBtn').classList.toggle('on', on);
+  $('sketchBtn').setAttribute('aria-pressed', on);
+  $('sketchBar').classList.toggle('hidden', !on);
+  $('board').classList.toggle('sketching', on);
+  if (!on) marks = [];
+  if (view) drawBoard();
+}
+$('sketchBtn').onclick = () => setSketch(!sketching);
+$('undoMark').onclick = () => {
+  const last = Math.max(0, ...marks.map(m => m.group));
+  marks = marks.filter(m => m.group !== last);
+  drawSketch();
+};
+$('movesMode').onclick = () => { movesMode = !movesMode; $('movesMode').setAttribute('aria-pressed', movesMode); };
+for (const b of document.querySelectorAll('#inks button'))
+  b.onclick = () => { ink = b.dataset.ink; for (const o of document.querySelectorAll('#inks button')) o.setAttribute('aria-pressed', o === b); };
+$('clearMarks').onclick = () => { marks = []; drawSketch(); };
+
+/* ---- Side panel ---- */
+function speedName(tc) {
+  if (!tc.base) return 'Unlimited';
+  const total = tc.base * 60 + 40 * tc.inc;
+  return total < 180 ? 'Bullet' : total < 480 ? 'Blitz' : total < 1500 ? 'Rapid' : 'Classical';
+}
+
+function resultText(r) {
+  if (r.aborted) return r.by ? COLOR[r.by] + ' aborted the game' : 'Game aborted';
+  const how = {
+    checkmate: 'Checkmate', stalemate: 'Stalemate', agreement: 'Draw by agreement', repetition: 'Threefold repetition',
+    material: 'Insufficient material', fifty: 'Fifty-move rule',
+    resign: COLOR[r.loser] + ' resigned', timeout: COLOR[r.loser] + ' time out'
+  }[r.reason];
+  return how + ' • ' + (r.winner ? COLOR[r.winner] + ' is victorious' : 'Draw');
+}
+
+function render() {
+  if (!(view.joined.w && view.joined.b)) {
+    page('wait');
+    $('speed').textContent = speedName(view.tc);
+    $('tcText').textContent = view.tc.base ? view.tc.base + '+' + view.tc.inc : '∞';
+    $('sideText').textContent = { white: 'White', black: 'Black', random: 'Random side' }[view.side];
+    return;
+  }
+  page('game');
+  drawBoard();
+  const bottom = bottomColor(), top = bottom === 'w' ? 'b' : 'w';
+  for (const [pos, color] of [['Top', top], ['Bottom', bottom]]) {
+    const dot = document.createElement('span');
+    dot.className = 'dot' + (view.online[color] ? ' on' : '');
+    const turn = !view.result && state.turn === color;
+    const who = document.createElement('small');
+    who.textContent = COLOR[color] + (turn ? (view.you === color ? ' · your turn' : ' · to move') : '');
+    $('player' + pos).classList.toggle('turn', turn);
+    const name = view.names?.[color] || (local && view.you === color ? myName() : '');
+    $('player' + pos).replaceChildren(dot, view.you === color ? (name ? name + ' (you)' : 'You')
+      : local ? 'Computer · level ' + local.level + (turn ? ' · thinking…' : '') : name || 'Anonymous', capturedBy(color), who);
+    if (bubble && bubble.c === color) {
+      const b = document.createElement('div');
+      b.className = 'bubble'; b.textContent = bubble.text;
+      $('player' + pos).appendChild(b);
+    }
+  }
+
+  const player = !!view.you, over = !!view.result, early = view.moves.length < 2;
+  $('playBtns').classList.toggle('hidden', !player || over);
+  $('abort').classList.toggle('hidden', !early || !!local);
+  $('takeback').disabled = !local && (view.takeback === view.you || !view.history.slice(0, -1).some(h => h.fen.split(' ')[1] === view.you));
+  $('takeOffer').classList.toggle('hidden', !!local || over || !player || !view.takeback || view.takeback === view.you);
+  $('draw').classList.toggle('hidden', !!local);
+  $('draw').disabled = early || !!view.drawOffer;
+  $('resign').disabled = early && !local;
+  $('offer').classList.toggle('hidden', over || !player || !view.drawOffer || view.drawOffer === view.you);
+  $('endBtns').classList.toggle('hidden', !over);
+  $('rematch').classList.toggle('hidden', !player);
+  $('rematch').classList.toggle('glow', player && !!view.rematch && view.rematch !== view.you);
+  $('rematch').textContent = view.rematch && view.rematch === view.you ? 'REMATCH OFFER SENT' : 'REMATCH';
+  $('more').classList.toggle('hidden', !player || over || !view.tc.base || !!local);
+  $('newOpp').textContent = local ? 'NEW GAME' : 'NEW OPPONENT';
+  $('result').classList.toggle('hidden', !over);
+  if (over) $('result').textContent = resultText(view.result);
+
+  const shownMark = labelAt(ply);
+  $('insight').className = shownMark || 'hidden';
+  if (shownMark) $('insight').textContent = TYPES[shownMark][0] + '  ' + view.moves[ply - 1] + ' ' + TYPES[shownMark][1];
+  if (over && reviewOn && view.moves.length) $('result').append(document.createElement('br'), summary());
+
+  const list = $('moves');
+  list.innerHTML = '';
+  view.moves.forEach((san, i) => {
+    if (i % 2 === 0) { const n = document.createElement('span'); n.textContent = i / 2 + 1; list.appendChild(n); }
+    const b = document.createElement('button');
+    b.textContent = san;
+    const mark = labelAt(i + 1);
+    if (mark) {
+      const m = document.createElement('i');
+      m.className = 'mark ' + mark;
+      m.textContent = TYPES[mark][0];
+      b.appendChild(m);
+    }
+    if (ply === i + 1) b.className = 'on';
+    b.onclick = () => go(i + 1);
+    list.appendChild(b);
+    if (i % 2 === 1) return;
+    if (i === view.moves.length - 1) list.appendChild(document.createElement('div'));
+  });
+  if (latest()) list.scrollTop = list.scrollHeight;
+  $('first').disabled = $('prev').disabled = ply === 0;
+  $('next').disabled = $('end').disabled = latest();
+  $('openReport').classList.toggle('hidden', !over || !view.moves.length);
+  recordGame();
+  drawChat();
+  if (room === 'archive') $('rematch').classList.add('hidden');
+  if (!over && (reportOpen || studying)) closeStudy(); // a rematch has started
+  drawBar();
+  drawCoach();
+  drawArrow();
+  drawReport();
+  tick();
+}
+
+/* ---- Captured pieces and score ---- */
+const VALUE = { q: 9, r: 5, b: 3, n: 3, p: 1 };
+const GLYPH = { q: '♛', r: '♜', b: '♝', n: '♞', p: '♟\uFE0E' };
+// What "color" has taken, and by how much it is ahead, in the position on screen.
+function capturedBy(color) {
+  const board = Rules.parse(view.history[ply].fen).board.filter(Boolean);
+  const count = (c, t) => board.filter(p => Rules.colorOf(p) === c && p.toLowerCase() === t).length;
+  const foe = color === 'w' ? 'b' : 'w', start = { q: 1, r: 2, b: 2, n: 2, p: 8 };
+  let text = '', lead = 0;
+  for (const t of 'pnbrq') {
+    text += GLYPH[t].repeat(Math.max(0, start[t] - count(foe, t)));
+    lead += VALUE[t] * (count(color, t) - count(foe, t));
+  }
+  const el = document.createElement('span');
+  el.className = 'taken';
+  el.textContent = text;
+  if (lead > 0) { const b = document.createElement('b'); b.textContent = '+' + lead; el.appendChild(b); }
+  return el;
+}
+
+/* ---- Chat with your friend ---- */
+let bubble = null, bubbleTimer = null;
+function drawChat() {
+  const on = !local && room !== 'archive' && !!view.you;
+  $('chat').classList.toggle('hidden', !on);
+  const list = $('chatList');
+  list.replaceChildren(...(on ? view.chat || [] : []).map(m => {
+    const line = document.createElement('div'), who = document.createElement('b');
+    who.textContent = m.c === view.you ? 'You' : view.names?.[m.c] || 'Friend';
+    line.append(who, m.text);
+    return line;
+  }));
+  list.scrollTop = list.scrollHeight;
+}
+
+// A new message from your friend pops up over their name for a few seconds.
+function hearChat(old) {
+  if (!old) return;
+  const seen = Math.max(0, ...(old.chat || []).map(m => m.n));
+  const fresh = (view.chat || []).filter(m => m.n > seen && m.c !== view.you).pop();
+  if (!fresh) return;
+  bubble = fresh;
+  sound('friend');
+  clearTimeout(bubbleTimer);
+  bubbleTimer = setTimeout(() => { bubble = null; if (view) render(); }, 4000);
+}
+
+const say = text => act('action', { room, token, type: 'say', text });
+for (const b of document.querySelectorAll('#quick button')) b.onclick = () => say(b.textContent);
+$('chatForm').onsubmit = e => {
+  e.preventDefault();
+  const text = $('chatText').value.trim();
+  if (text) { $('chatText').value = ''; say(text); }
+};
+
+/* ---- Board colours ---- */
+const BOARDS = ['brown', 'green', 'blue'];
+let boardColour = BOARDS.includes(store.get('board')) ? store.get('board') : 'brown';
+function drawBoardColour() {
+  for (const c of BOARDS) document.body.classList.toggle('board-' + c, c === boardColour);
+  $('boardBtn').textContent = 'Board: ' + boardColour;
+}
+$('boardBtn').onclick = () => {
+  boardColour = BOARDS[(BOARDS.indexOf(boardColour) + 1) % BOARDS.length];
+  store.set('board', boardColour); drawBoardColour();
+};
+
+function go(n) {
+  stopPlayback();
+  stepTo(n);
+}
+
+function stepTo(n) {
+  preview = null; retry = null; peek = 0;
+  setTimeout(review);
+  ply = Math.max(0, Math.min(view.moves.length, n));
+  selected = null;
+  render();
+}
+
+function clockText(ms) {
+  const s = Math.floor(ms / 1000), two = n => String(n).padStart(2, '0');
+  if (s >= 3600) return Math.floor(s / 3600) + ':' + two(Math.floor(s / 60) % 60) + ':' + two(s % 60);
+  return two(Math.floor(s / 60)) + ':' + two(s % 60) + (ms < 10000 ? '.' + Math.floor(ms % 1000 / 100) : '');
+}
+
+function tick() {
+  if (!view || !(view.joined.w && view.joined.b)) return;
+  const passed = Date.now() - received;
+  const bottom = bottomColor();
+  for (const [pos, color] of [['Top', bottom === 'w' ? 'b' : 'w'], ['Bottom', bottom]]) {
+    const running = view.clock.running === color;
+    const ms = Math.max(0, view.clock[color] - (running ? passed : 0));
+    const el = $('clock' + pos).firstElementChild;
+    el.textContent = view.tc.base ? clockText(ms) : '∞';
+    el.classList.toggle('run', running);
+    if (local && running && ms <= 0) return localTimeout();
+    const low = !!view.tc.base && ms < 10000 && !view.result;
+    if (low && running && color === view.you && !el.classList.contains('low')) sound('lowtime');
+    el.classList.toggle('low', low);
+  }
+  const waiting = view.firstMove !== null && view.you === state.turn;
+  $('firstMove').classList.toggle('hidden', !waiting);
+  if (waiting) {
+    const b = document.createElement('b');
+    b.textContent = Math.ceil(Math.max(0, view.firstMove - passed) / 1000);
+    $('firstMove').replaceChildren(b, ' seconds to play the first move');
+  }
+}
+setInterval(tick, 100);
+
+/* ---- Buttons ---- */
+$('first').onclick = () => go(0);
+$('prev').onclick = () => go(ply - 1);
+$('next').onclick = () => go(ply + 1);
+$('end').onclick = () => go(view.moves.length);
+$('menuBtn').onclick = () => $('menu').classList.toggle('hidden');
+$('flip').onclick = () => { flipped = !flipped; render(); };
+function drawToggles() {
+  $('soundBtn').textContent = 'Sound: ' + (soundOn ? 'on' : 'off');
+  $('reviewBtn').textContent = 'Review: ' + (reviewOn ? 'on' : 'off');
+}
+engine = startBackup();
+engineName = 'basic backup';
+startStockfish().then(ready => { engine = ready; engineName = 'Stockfish 19'; }).catch(() => {});
+$('soundBtn').onclick = () => { soundOn = !soundOn; store.set('sound', soundOn ? 'on' : 'off'); drawToggles(); };
+$('reviewBtn').onclick = () => {
+  reviewOn = !reviewOn; store.set('review', reviewOn ? 'on' : 'off'); drawToggles();
+  if (view) { render(); review(); }
+};
+drawToggles();
+drawBoardColour();
+$('leave').onclick = $('newOpp').onclick = home;
+$('more').onclick = () => act('action', { room, token, type: 'moretime' });
+$('promo').onclick = e => { if (e.target === $('promo')) $('promo').classList.add('hidden'); };
+$('cancel').onclick = async () => {
+  const body = { room, token };
+  disconnect();
+  if (await api('cancel', body)) home(); else connect();
+};
+$('share').onclick = async () => {
+  const link = location.origin + '/?game=' + room;
+  try {
+    if (navigator.share) await navigator.share({ title: 'Play chess with me', url: link });
+    else { await navigator.clipboard.writeText(link); showError('Link copied. Send it to your friend.'); }
+  } catch (e) { if (e.name !== 'AbortError') prompt('Copy this link', link); }
+};
+for (const b of document.querySelectorAll('[data-act]')) {
+  b.onclick = () => {
+    const type = b.dataset.act;
+    // Resign and draw need a second tap, so a slip doesn't end the game.
+    if (b.closest('#playBtns') && type !== 'abort' && type !== 'takeback' && !b.classList.contains('confirm')) {
+      b.classList.add('confirm');
+      setTimeout(() => b.classList.remove('confirm'), 3000);
+      return;
+    }
+    b.classList.remove('confirm');
+    if (local) return localAction(type);
+    act('action', { room, token, type });
+  };
+}
+const invited = new URLSearchParams(location.search).get('game');
+drawNames();
+if (invited) join(invited.toUpperCase());
+else if (new URLSearchParams(location.search).get('play') === 'computer') resumeComputer();
+</script>
+</body>
+</html>
