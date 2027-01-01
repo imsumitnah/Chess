@@ -202,10 +202,22 @@
   #sketchBtn { font-size: 1.5rem; font-weight: 700; }
   #sketchBtn.on { background: #629924; color: #fff; }
   #sketchBar { display: flex; align-items: center; gap: 6px; padding: 8px; font-size: .85rem; }
-  #sketchBar button { padding: 7px 12px; background: #3a3836; border-radius: 6px; }
+  #sketchBar button { padding: 7px 8px; background: #3a3836; border-radius: 6px; }
   #board.sketching .sq { touch-action: none; cursor: crosshair; }
+  #sketchBar { flex-wrap: wrap; }
+  #sketchBar .hint2 { flex: 1 0 100%; }
+  #inks { display: flex; gap: 6px; margin-right: auto; }
+  #sketchBar #inks button { width: 27px; height: 27px; padding: 0; border-radius: 50%; border: 3px solid transparent; }
+  #sketchBar #inks button[aria-pressed="true"] { border-color: #fff; }
+  #inks [data-ink=orange] { background: #ffaa00; } #inks [data-ink=red] { background: #f2553d; }
+  #inks [data-ink=green] { background: #6fa83a; } #inks [data-ink=blue] { background: #2f8fe0; }
+  #sketchBar #movesMode[aria-pressed="true"] { background: #629924; color: #fff; }
+  .sq.hl-red { box-shadow: inset 0 0 0 100px rgba(222, 61, 45, .68); }
+  .sq.hl-orange { box-shadow: inset 0 0 0 100px rgba(255, 170, 0, .75); }
+  .sq.hl-green { box-shadow: inset 0 0 0 100px rgba(111, 168, 58, .75); }
+  .sq.hl-blue { box-shadow: inset 0 0 0 100px rgba(47, 143, 224, .7); }
   svg.overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
-  svg.overlay .shaft { fill: none; stroke-width: .18; stroke-linecap: round; }
+  svg.overlay .shaft { fill: none; stroke-width: .34; stroke-linejoin: miter; }
   svg.best .shaft { stroke-dasharray: 1; animation: draw .5s ease-out; }
   @keyframes draw { from { stroke-dashoffset: 1; } }
   .mini { display: grid; grid-template-columns: repeat(8, 1fr); width: min(100%, 320px); aspect-ratio: 1; margin: 0 auto 14px; border-radius: 6px; overflow: hidden; }
@@ -274,6 +286,23 @@
   .ico{display:inline-block;width:1.5em;height:1.5em;margin-right:.4em;vertical-align:-.4em;background:center/contain no-repeat}
   .ico-user{background-image:url(data:image/png;base64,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)}
   .ico-records{background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEgAAABICAYAAABV7bNHAAAdT0lEQVR42u2cd3hU1fb3P/uUOTOZZCYJSSiBAKGjgKIoF5SoqIAIylVUbOD1YvsJihWxl4t6LYgVK02lqYgoRb0UsYCg9JKEJiAiIW1mMvWcvd8/JomgEuIr19/1vu88z3lynjxnzpy9ztprfdd3ffeG/76PdjRvJqoPBRht23YYmkgkukgpNaEQfwpzCJQCTN2IaAbzi4qKFh00pqNiIO2EE07QK8oq5yRsu59lWei6cbTu/8fYSAii0ShSSgzTGLltW/FzgA44R8NAtGt3zICqYPCDQRf8NX7jyBFaPJFAIPgz+JBSCl3XCVRWytG332EWFxcHsrLzW6xdu7TiaHiSASCl3Vah5OCLL9batM43AqEwmqb9aTzIcRw6tG2tTi3oJdavW+dza9HGwNEzkFDC0TRNi8ViMhxLEIvF0DQNpZL3Pvi8Ll9UUtW6/B9toJjHg5QSIYTSNO2oxQfj4KkmhEDTtNoBulwupJQkbDtppDrmqZQS00jezq6+/o+MQQf93lF9O8av/VNKSUpKCju2b+f2W28jVhVCSOfwv60kyjAx3R5eeOlFWrRsSUVFBbqu/3diBqUULpeL777bxddffcnOYJTtmpftykoe0mS7dLEdd/LcymRneYg136zinjF3U1xcjKfa5f/sH6Ou7GBaLlI0ga//pZh9LkEFy8C0EJYHJR0IhyDVjypaS+Uzo/H701m2bBk3XHMtM997F9M0a+LCfyfqVEohpUQ6NjIeRSJwKstILPsIZ+NKVEoqcuNKyh8diV1WwhtvvcklQy5h3bp1fL9nDy6XC9u2cRyn3sefxoN+ZinQDVSgnMhzd1OxdgVmqo8G/YcQXLEIJxxkxtwPOVBSwpRJk+l20kk0y8tDKUVWVoPfgGkgGAweOWP+JxpIeFJw1n5JcP1KRt7/MOu+/Ya5k54hp2keM+Z+yP59+7jqyqG0a9eOp8aNI82XRtGWQhYvWozQqqeYOlwWAseR+Pw+zunfH5fL9R9jJKPeV0qJ5stACcGB/T8y/rnnyMrOYsill7F/349cN/waXC4Xo+8eQ/sO7XEch8WLFnHzTSPx+9KRjnN4mCAE0nHweDwcd9xxtG3Xjkgk8h8BVutnIE1DRarQOvcgc8DlTBz/NMFgiNdfeZHp78xm5DXD8adnEI7G0HUd27apqqriwosuostxx6OUrBOe1HhQaloqLVq0rAWqfyIPUskA4SRwXX4LudLhw6kT6bVxPbu3bCatzTG4j+tBcOYrqGrkXYOlTjr5pHqDPcdxiEaj9b7+P8iDdDBcyb8orKtGk5WRzc5lC3Cf2AvvdffjbFwJiTgI7ZASIBqN/qbBmKZZ7/Lij4hTRzSQbhho8ShasAxVFUgaQAisPhfj7tUfTBdYbmTFAXSX69CbGwaBykocKZPswNGgUIRASYnP76/11P8VAwkhcBI2lbEEzvSXkTNf+2mAKlleoBtQXYJoKILRONJO4DgOaWlpvDl1KvfcNYa0tLSjNhBN0wgFQ5zV52xeeuXlek/Jo2ogTdOIRCJ06NiBq68ZTigQRNPErwOX6rcqlcLrTeWYY48lFothmiatWrWib79+mC7zqE0HTSSf7eS/dP/fm2I1ATMzM5PHn3ii3hNDAOFwGCkl0WiUk7p359SCXkh5lPnb6mkWCoX+7cG6zlpMCEE0FkM6DkITddIdSiaZvZryRNd1opEI4aqqP4Li+GMNJKXE4/GwZ/du7rv3XsKBEEKppIHULzGMkgphaFgpKTw57mmaNGlCIBBA1/U/PeVhHM57LMti27btfDx/Adn5zdDTUlBSJiFRTYWuCZQjMbxuEj8GqNj1A4889BD33ncfmVkNSMQTf+pK/ohTzOV24Uany6iLyb/qXGLBSjTTxHC7kcrBDoZx+dKo3LSDL64cS2paGnPnfMD3e77nrenTEELUTtX/XrrDkUilkCiEy8SJJ/hxybdUbtqJ5cukYuMOPrvkQUq37ual11/l8iuu4OsVK9j13XdYlvVvpTuUUod8tyar2batFxQUGB07djSqxyj+rUhaKYVAI14eYtW1T7Nt/pd4szPoMvJidsxeQtn273n7g3dxGSYzpk+nU+fONMnNRSpFZoMG9X46KSVVVVV1pu+aJCCEwLIsLMtCAW5Dw1V97s9uXP7ppx/Yh36zwIClEpBH30BSYeBh38KV7FywnBvG3Maar1fxr9HPkJGVxdtz3kUXOhddcCGNGjXiyXFPkZGRwY4dO/h6+Yojvj9BElb4/D5OOfVUDMP4VSM5joNpmvj8PmzbYc/331O4pZDiwkIO7N8vln/5BSmWxc6tG59v1bJNsTCNImV51ojcnA1bFyyI/WzWyKNLd6AwUz1IJRHAK2+8zm233srQYcPQdZ2hl1+BUop7H7ifrl27YtsO8z+axy2jRpLm9eHUgaRruiJuj4dPFv2Ldu3bH0J3SCnRNI2MjAxKy8r4aMY85n0wh3Vfr6C0pIQEAiw3Kf4MrMwsgeMMEvEoVAVRgXJU2f5t+a3bzlMuz5s7Nq39uqaKqk/n1ahfraqRIEyjvt3oOKw/4x78B1VVVUx7ayofLfyEqwZfjMftBsvC4/GQSNiEw2EGXfBXWrVqhToC1KzxoDSfj+YtWhxCdziOg9frxbZtJk2azMSXJ1C8fh16ZjapnbrR4PyuGE3zEelZKNNCCYGybUeFg0qW7EXuLDScorWt1O5tI2QoNCI/v80HmNbD2ws3rDpImyB/twfVuHzX8SNQjmTS0y9QuGETm1auxt86l7yzT2bNszORKvm2bdsmPT2dPv361gOJKwQCKSXhcPiQKZWekc6G9Ru5/957+fKTBaS2aEuja8dgdD0VcnLBnYLQdJCyujUFCKGj6clmZiKBClVIe/tmmVg6V5erPx8oY9Fz8tt2/Of2ok33VXuRdjgjGfWF9prQUVKiuUxOfHEUVpafje8tIePEtnSfcAdlawtxIjFE9ZsXQmDbNsFgsN5pvib41pQ6GRkZzH5/DmNuvYVQIECTK0ZinDUYMhuCpkEkBNs2Yu/eiv3DbuzKMqSdwPB4MbIaJj2raT4io6FmdumhmR26kihc68RmTdDZtmlMfuu2f1GOa8iOHRt+PNyUM44UPnVdRzgSGY9DwsGxIwhdo/PDV9FuxCCMVA9Wejr7F63CsFzVtAa1ndloNHrE9C2EqEXvQghisRiZmZlMmjyZe0aNIqVxUxrd9CjimJOSdVigDLl6GVVL5xHcvBoVDuG2XKSmpuGxXISCQSrDYRISrIZN8HUrwOrVH5HfEbPjCbpx+zgVfe/1hPp01ulYLG7V6pg+27Zt3P1rnlQn3WHH44RVgm8ef5Nvn5nxU/WuFEopNJeJsh1AoeIOVXaMRDyOI5P06awZM3nwvvvxer0odfhIpFUbpXnz5rw68Q2aNc1l2oxZ3D3qZvytOuC96VFE4+bgOMj1ywnNmkDZmpXkNm9Onwsv4KQePWjTpi2GaVBZUUl2Tg77ftjLhnXrWbZoESvnTcdZ+C7ZfS/EHDgMkZEtPJeNNGMNcuz4jBc7KIsFeZ06nbJr/fqKnxvpsHRHNBqlTdu2DL7kYqoCoV/P1Eoli7HqEi3lFC/tO3QgHo1iulxkZ2fTqXMnLMtdJ7YRQpCIx2ncpAnp6X6+XrmKu2+9hbSmLfGOehyRk4uKRXE+nELJ9AmkZ2Yy9oUXGThwAA0aNAClcJs6s96dzfinx7Hg00/o2L4dZ/buzXXXX0fx1m0898wzfDh9Cr4NK0m99h5E605Y/YYYynFse9aEjqYQbwHnHAQsVW2jv23r9qMi0cjTE6dMsXuc0tMIVccNwzCSAobackHVIfNSaEIQj8drUa3H48EwjHp1V5VSSQYyEODCQX+lcPMmcu59CdG2MyoWJfHWePbPnkT3s/vx5NNP8fabb9H1hK6cedaZBAJBXC4XVVVVlJWW0iwvr/YZLMvi8bGPcnrvMygtr+Cum29CCo2MUY8jju2GEBrhif9MyM/mmk6q/5YdRZvGwWAdZjn11vMlc6GqzYm/PBQ1ZIiUsha3RCIRAoEAoVCIYDBY51FZWYmUktdee521X31B1pAbEO2OQ9kO9uzX2T97EudePpQpb71Jy5YtiUaTOEnTtFpg6fP5aNe+fa2oyjCM2nowFo0xZPBfeWPaNLweDxXjx6B2bAHAfeE1Bk1aOERCD+d3PCEPZska2/yqBwUDASzLYt++fTw+9lGCwarDlzM1dIcAb6qHhx55hKysLKqqqurN1yilME2TkgMHOL9PH8L+bPx3vwApacjln7Lvn7fQ4+y+TJo8CaUU8XiczMwMYrE4kUikNvPZtk1VKERGZia2bdd6rd/vIxaLEwgGycluwKf/WsLwS4dgNW+N987xiPQs4is+teMvPWA4luflHduKrqvJaoflg9xuN8VFRcycMZMmjTOxLFEbumS1QYQmkI7CcutEIpK9+yrx+3zcOWYMKd4U7IRdrxQvpcTrTeGVV2fzw+5dNL30JkjLQJXspXLa8zRq3oJXXnsVT0oK5WVlmKZJWVl5rZYpCQnSefH5F3n15ZeZ89GHZGVnk4jHEULUXusyTUpKSunT+zTuHvsoY264DuuTdzAvuAaz81/0RJvOisI1l7c7/viHClev3guIuukO00ToKdw94mSGXNqGRFkM0xC43AbKkYTDNh6fi527Qlx581IqgzZTJk9m167dvD5pYr3xj67rVAaCLHj/fVJatkM79mRAYX8xn9COIh549XVefO45OnfpQr9z+hEMhn5BxAkh+GHvXvbs2UNlZSUNGzYkXh07a65VSpGSksLtt4/m1IICTus/gC8/fJuGPfoimrUSZs9+tixc400Eo4OB8QUFBbp2JITrOA6mDi6XhjdVx+XR2FJcwYGyKN48Lz/sDzP05sWs2bCHceOf5sqhw1iyeDE7d+7EsiwSicQRKQ6Px8PmzVso3rie1BN7QXoWVJQSWDyXDl2OZ+DAAVSFqnCZdffsTdPE5XLVObVrXprXm8Kw4cNJlP6IvWpJ8kV16Cq0zBylYpHzAJYuXSrrhaQdKVEoQqEEN963nHc+3EJuYx+3/083Zs4u4uvVu5k+YyLN8lpy152jadu2LY0aNkRKSXpGxmGLeSEEVVVVmC6TNatXE47Gyeh4PJgu1M4thHcW0XfMPfjSUnlo7D9wbJuqqsMLTFU1PqvLOPF4nLGPP4Zt25SWldOqfQf2r1pKep+L0DKzNZHXRqhvl3Vt2v3szD3LPy4z6qlbQHhdLFxSzIwPirjh+qGsWrWa62+bR5rPw7TpE2nSNI9BAwfgdnv451NPkpmVxd49e9iwfsOvFqsCge3YtGnThg4dO7Blwwa0VB9ao+agJPHiDViGTvcePYjHEwQCgdqs9Hs/FRUVOI5DVlYmXU/uzrtz5pJeug+R105oTVsp7ZvP/J7K0jbACuO33NjQNRzHpnHjhkx9eyrXDx/O34ZfQ9NmeQy56CLC4QiPP/kkPU/piW07zHl/zmHpDl3XCYYqGXbV1Ux84zX2fLcTI6MBIi0dEnHie7aTmZVFfn5+bSqvr3FqmMa6PMk0TdyGTvtjj0W+9RaqZB9ay45oOU2k0HVdOrHm9TaQrgkIxelzRi5DBnbkzjsfJhqNMW/+PJZ98QUXDLoAx4GUFA8+v594PEE0GqX/gHOTSFf8OsWRsBN06dKFYCRKKBjASPWD5YZEnETZAZpm5SCEYMvmLTTLa1Y/5rN68P7UFPaXxnAc5xcBXdd1KioqKC8vp0mTXDQUMlCWhNBpfiV0A0faWb+hmgekwjI1JjzRk4QteejhZ9i8uZBln68iy2/S74x8Jkxdg6x+oEQiQcOGDRly2aWHjQtCCGLxOJFIFMe2EYaV7P1LiR2LkNkok6++/JJxTzzBRx8vQNf0OlG52+OmvKyMW28exbXXX8eZZ52FZVm1qjVN05LMpS+NOe+/z5uTpzDyllvQhEDGqwlH3QQhEEjXb2MUdYETl6SkGEwcdyoZ6RbvL1hMi7xMJj17Gtu3VvLUqza6Lg4JiLFYLDkg9cuGWo3hDJcL0zRRoXiy56/pGJaH0tJSep7Sk86djq0Vs/+acTRNIxgMceXQYTiOw5RJk7n04kvo3bs3195wA73P7A1AJBxB13VCoSpOP+MMTj/9dFasXIVUCs1lJW9mJ6qfVY8dsdT4SViuARqarkNc4bYMXny8J6vnX8ySaf1pe1wO5QEbl/lTnKipxVwuV7KBaBiHHrqOaZp4PB4s04UvPQM7FIBYFEwXZmYWZSUl2I5DfuvWtSr+ulrl/nQ/d993L/M/+Zjb7riD9evXM2TwYC6+cDDr163DclvVnZokS9m8WS57v9+DFALNn5l87lCFUI6NphsHjkh3RGMJhIryxIRVvPTmGpSjamsbBbgtnURC4ihFJCJRToRYLIGUktTUVOZ+8AGPjX0Ub0rKL9Qdmq4TDAQYfPFF3HPPGBrm5mIvX4EKliMaNMRq1oqyZfPZvm07jXJysG27zkBdU2qUlZbRuHFjHnjoAS69/DKmTJrM66++yvKvvuLEbifWliaO4xC1HTav34Dm9SGyGqMcG7l/r6YcB6lr39UpXojFYrRqlU/ffn0IBKpQ6pe9eaUU7pRkwE3LgPy2XWjdpg2xWAyXy4XL5cLn85Hi8SCVOoQN0DQdIQRutweA9scci5w8CfnDLrSWHTHbHEvMkXz1xeecVnAq6enp2I5NNBKt00iGYRCPx4lGo+Tl5fHgIw8x/Npr8Pl8BAJBdF0nzefDsW1KSg7w7YrlePPbQYOGqGhYyd1bhRKiwslMK66TD4rH4zTJzeW1SZOQjpOUv9ShXpBS1cYJx3EIh8Oc3bcPffr2Paw2qGag4ViCrieeQIrbTXzTN7i7nYFo0R5vfjsWzJnDDTfeyCMPPMjpvc/g7D5nEwyGjoiWdV0nEokQDofJys7GsW2klFiWxR233so5/c8lEouxvXALTa67O1kY790p5a6tGqb1za7PPy8HtDqnmFIKt2VVUxmiXik2FAr9pAyJROuVmjVNo0P79rTt1JnClZ/hPm8YZGTjO30AhS+PZfbs98nJyUnqAn6j2AqoLVoPrsdisRgTX34ZK6cx+okFyYph07dKlZcIzeufA1BQUKAZdS1SKy0t5bn77ycQDCY7B4d5PFUNt1NTvNw55i58fj/Resp4a7VIfh/nnD+I1aPvQK77Cq1gIHqPfqT9633GP/4Yn3z+OQ0yMygrTVbzNSuK6ssW1FwbDocZ+4+HeeHl11i2cD5N/n47omEzVCigEl/M1yUiKE3vrOpazKlT/rJ502Zee+VVGvh8HLxIU6pkm0aI5Lml6TgCSkIh0nxp3HLbbRiGgeM49RqApmlUVYU5//zzmDThJYIfvY3/+FMRGVn4htzIj4/dzPC/Xc2UqVNwu93VpP6hfNDBtdjPX0xmZgbRWJxgIEhOTgM+XPAJj95zN5nHd0fvfQFoGok1Xzhq6wZDpHinfLdp5b46+aBaukPX0VK93Ht8NwY3a0EsHscQAremYytF1HFwmwYlsShXr/6akFI8P/5Zdu7YyQsTXqp3aVCTFJrlNePKa69j7OjbSV00G33gMETXU8kacj3LJ49nxIiRjB//DBkZGdxx2+30Kiigb7++BIOh2gBtGAaxWOwQIemdt91Br9MKOG9Afxb+azG33HADRmoaKVePRqT6keUHVPz9NzRH04KG1/3owZz0EeeA7Th4NQ2/YZJjWmS63FQm4hhATmoajiMZsXYVK3bt5OEHH+DyoVcyf948duzYUavuqKFh6zoAApUBrho2lBNOKeDA9JdQm79B6AbGgGHkDL6ahTOncdmQSyksKqJBZgNM00xSJtXsYWVFBVu2bKltOtp2Ur/gTU0lJSWFKW9NZ/hllxFzHPw3PYpo1gaUIjrzRZt9uzTN7R1TvHbt9zC4trNRL07UlknXrXJsbly7kmPmvUePJQuZsXsHw75dzoJtxbz0zHhO6dWLJYsWk5eXR1ZWFlJK0nxppKamHvHw+XxomobH7eaRxx7D7XYTePFB1A/fIVwW5iUjaHT1HaxdsZxBZ59Nano6x3bugqYbZGRm0iDdx8qVKxk1YiRutxt/ejqZmUnw1/+8gUyeOIlb/v43XI3zSB/9LKJDV4RhEP1oakJ+scCUHu/cbcWbnk9OrVnOb+qsOiiEYfLx7u94fVshl593Pt+uXctVSz9BR/DGc89zYveTGdD/XKKRCK++8TrZ2dmUlJSwbeu2ei5FcGjRsiV+v5/jjz+Ox8Y9w8i/X4329O2k3vwYIjcfY8CV5LQ6hqqZE3jglpuZ8OQT9Ozdm5N79KRN27bkNsvjvocfYtPmLezdu5cN69bx+eJFrP7qS5TbQ8PBf8c89wqEvwEIQfTDqYnEe6+Zyu1di7Kv+E2Nw18DOwkUiXicLp06ccddoxl62eUMv/ZaunU/icGD/krpgQOMe3Y8Z519Frbt8N4779RrMYuh61QEyrnqb39nwiuvUFpayqBB5xMOh7nr5ptwxt6I/9p7EJ17oHU6mbT8DqSs+ZLwsnnM/Wg+70+fhmUaeL1eXC6LUChENBrBRsPdJI/MQcNwndIP0bxdcllXqFJF33nFthfPNvF419um1m/Xlu2V1QZSv9lAuhBgJ+ib04gBLVsz6t57edJx+HL5F3zz7RrOP28QgXAVqamp5OTkEI8nV073PvNMnhn/XD2WQwkSiTgndutGNBbFNE3Ky8u57LJL8aenM3rUzfzwyAiyBw3F7HMxZDVG73UuaSedQdr+Pcg927H37cauKCNuJ/CkeElr0Ag9twUityWkZ4OhQzRCYt1XTuydl3W+KzJVStrCqMFle7dsKT2cgMGo9+4DSpGqG0w8/mQudxzufOQRircW8/GyZejRKENatmFq4UbsRAJd14nH4+Q1b87/jPifeoE7ISAW/Slt67pOWVkZ/c/pR35+Sx68734+mzYBz7KF+PteiHnCadCoGbRoj55/DLqSWDWIXYikuEGBSsSRwXLpbNsoE0vmGnLdV7rjODGR6h+7vWjTw9Wv7fepOxSgBMQdh3TTZOqJf+EGl4upM2bSzJ/O5J6nsz8SYYK9Dv0gdUcsFiMcDv+mdH/wGn1d1ykvLye/ZUsmTpnM7PdmM/HlCWx+4ynEO2+QeswJeDp2RW+Wj5aRjXK5k6O0HUeFA0ru/144Owp1uXWdpr7fqUk74eBNew/NfGR70YZ1v1sfVPPApqYjdB23YQCCDLeHad16suuY48g2XXhS05i1vQhD1w+F9F5vEkw68ncJxmukd1decSnn9D+HxYuXMP+DOaxe/hUlK5cQlwpMixR/OpbHDY6jE4+h4tGkCN4wN+PxztPT0t8s3rR2zVFRmAkhiCUSaLE4zxZu5M1tRdUImtrKzKPrxKXERlFp24hYjFg8Xt0I9PLJwoWMHzeueom4+l0GSktL4x+PPUpubi7nnzeQ8wYOYO8P+ygqKmJrUREHSkr4/LOlFG3ZoizLPUvpWiGp6cW4Utduv+/WjVx0kfMzjaLzu9ZqJGNIHj26dycQCXPg5zFWJf1SAJoADcFfmufRomU+8Xi8VhtUXlZO3Bv/v17tU2Ogg0n4iooKNE2jQWYGpxX04rTTeuE2dPXQw0KsWbOWdh27jvr00w/21n7hoosoKCgwli49SipXTdOSep0WLZg2ayaObaOJutdqSKWSa8s0jUQiQSKRYMDAgfTt1+93L4Wq2eigpi9vVG+BkUgkiMfj2LZNRkZGkt4FKkt+yCgoKNhfsrRE28QmG1BLly61f49OWh2sQa6hK+LxeK3BZF3a5aQKqhba1/I84aOzi0xNwD+YhvklLSxqflcZhuFUG0T7rR7z67u/CKVLKaVluUixTOyE9afbHscytJoMKKSU4uiu1dCMIoHQZs2YaTds2ND+M26wVLilUn629DPT7fEEotL9A3VC0/+3t+gasW1b8fNHc4uu2k3e2rXrcGU8njjuz7bJW7Ke+/ds8sb/3yaw7s//ARWAik8bQ/gvAAAAAElFTkSuQmCC)}
+  body.board-green .light { background-color: #eeeed2; } body.board-green .dark { background-color: #769656; }
+  body.board-green .light .coord { color: #769656; } body.board-green .dark .coord { color: #eeeed2; }
+  body.board-blue .light { background-color: #dee3e6; } body.board-blue .dark { background-color: #788a94; }
+  body.board-blue .light .coord { color: #788a94; } body.board-blue .dark .coord { color: #dee3e6; }
+  .taken { margin-left: 10px; font-size: .95rem; letter-spacing: -1px; color: #bbb; white-space: nowrap; }
+  .taken b { margin-left: 6px; letter-spacing: 0; font-size: .85rem; }
+  .player { position: relative; }
+  .bubble { position: absolute; left: 12px; right: 12px; top: 4px; z-index: 6; padding: 8px 12px; border-radius: 8px;
+    background: #f4f4f4; color: #222; font-weight: 700; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+  #chat { background: #161512d9; border-radius: 8px; margin-top: 6px; padding: 8px; }
+  #chatList { max-height: 130px; overflow-y: auto; overflow-wrap: anywhere; }
+  #chatList div { padding: 2px 0; } #chatList b { color: #8fc247; margin-right: 6px; }
+  #quick { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+  #quick button { background: #3a3836; border-radius: 14px; padding: 6px 10px; font-size: .85rem; }
+  #chatForm { display: flex; gap: 6px; }
+  #chatText { flex: 1; min-width: 0; padding: 10px; border-radius: 6px; border: 1px solid #555; background: #262421; color: #eee; font: inherit; }
+  #chatForm button { background: #629924; color: #fff; border-radius: 6px; padding: 0 16px; font-weight: 700; }
 </style>
 </head>
 <body class="cg-wrap">
@@ -338,12 +367,19 @@
       <button id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zM4 11h16v2H4zM4 16h16v2H4z"/></svg></button>
     </div>
     <div id="sheet">
-      <div id="sketchBar" class="hidden">Drag to draw arrows. Only you see them. <button id="undoMark">Undo</button><button id="clearMarks">Clear</button></div>
-      <div id="menu" class="hidden"><button id="flip">Flip board</button><button id="soundBtn"></button><button id="reviewBtn"></button><button id="leave">Home</button></div>
+      <div id="sketchBar" class="hidden"><span class="hint2">Drag for an arrow, tap to colour a square. Only you see them.</span>
+        <div id="inks" role="group" aria-label="Colour"><button data-ink="orange" aria-label="Orange" aria-pressed="true"></button><button data-ink="red" aria-label="Red" aria-pressed="false"></button><button data-ink="green" aria-label="Green" aria-pressed="false"></button><button data-ink="blue" aria-label="Blue" aria-pressed="false"></button></div>
+        <button id="movesMode" aria-pressed="false">Piece moves</button><button id="undoMark">Undo</button><button id="clearMarks">Clear</button></div>
+      <div id="menu" class="hidden"><button id="flip">Flip board</button><button id="soundBtn"></button><button id="reviewBtn"></button><button id="boardBtn"></button><button id="leave">Home</button></div>
       <div id="insight" class="hidden" role="status"></div>
       <div id="odds"></div>
       <div id="moves"></div>
       <div id="result"></div>
+      <div id="chat" class="hidden">
+        <div id="chatList" aria-live="polite"></div>
+        <div id="quick"><button>Good luck!</button><button>Nice move!</button><button>Oops 😅</button><button>Good game</button></div>
+        <form id="chatForm" autocomplete="off"><input id="chatText" maxlength="120" placeholder="Message your friend" aria-label="Message your friend"><button>Send</button></form>
+      </div>
     </div>
     <div id="controls">
       <div id="offer">Your friend offers a draw<br><button data-act="draw">Accept</button><button data-act="decline">Decline</button></div>
@@ -1463,10 +1499,11 @@ function apply(data) {
   view = data;
   received = Date.now();
   state = Rules.parse(view.fen);
-  const same = old && ['game', 'you', 'fen', 'moves', 'result', 'drawOffer', 'rematch', 'takeback', 'names', 'joined', 'online']
+  const same = old && ['game', 'you', 'fen', 'moves', 'result', 'drawOffer', 'rematch', 'takeback', 'names', 'joined', 'online', 'chat']
     .every(k => JSON.stringify(old[k]) === JSON.stringify(view[k]));
   if (same) return tick(); // only the clocks moved, so leave the board alone
   if (old) soundFor(old);
+  hearChat(old);
   const fresh = !old || old.game !== view.game;
   if (fresh) { flipped = false; premove = null; }
   if (old && view.moves.length < old.moves.length) { premove = null; shownBefore = null; showError('Move taken back'); }
@@ -1534,501 +1571,4 @@ function premoveTargets(from) {
   if (!p) return [];
   const type = p.toLowerCase(), x = from.charCodeAt(0) - 97, y = +from[1], up = Rules.colorOf(p) === 'w' ? 1 : -1;
   const start = up === 1 ? 2 : 7, home = up === 1 ? 1 : 8, out = [];
-  for (let i = 0; i < 64; i++) {
-    const to = Rules.name(i), dx = to.charCodeAt(0) - 97 - x, dy = +to[1] - y, ax = Math.abs(dx), ay = Math.abs(dy);
-    if (!dx && !dy) continue;
-    const diagonal = ax === ay, straight = !dx || !dy;
-    const ok = type === 'n' ? ax * ay === 2 : type === 'b' ? diagonal : type === 'r' ? straight : type === 'q' ? diagonal || straight
-      : type === 'k' ? Math.max(ax, ay) === 1 || (from === 'e' + home && !dy && ax === 2)
-      : ax <= 1 && dy === up || (!dx && dy === 2 * up && y === start);
-    if (ok) out.push(to);
-  }
-  return out;
-}
-
-function tapPremove(square) {
-  if (selected && premoveTargets(selected).includes(square)) {
-    premove = { from: selected, to: square };
-    selected = null;
-    sound('premove');
-  } else {
-    premove = null;
-    selected = ownPiece(square) && selected !== square ? square : null;
-  }
-  drawBoard();
-  return !!premove;
-}
-
-function runPremove() {
-  if (!premove || !myTurn()) return;
-  const { from, to } = premove;
-  premove = null;
-  const options = legalTo(from, to);
-  if (options.length) playMove(from, to, options[0].promo ? 'q' : undefined); // a premoved promotion makes a queen
-  else drawBoard();
-}
-
-// Returns true if a move was played. "dropped" means the piece was dragged there, so don't slide it again.
-function tap(square, dropped) {
-  if (canPremove()) return tapPremove(square);
-  if (!myTurn()) return false;
-  const options = selected ? legalTo(selected, square) : [];
-  if (options.length) {
-    const from = selected;
-    selected = null;
-    if (options[0].promo) { drawBoard(); askPromotion(from, square); }
-    else playMove(from, square, undefined, dropped);
-    return true;
-  }
-  selected = ownPiece(square) && selected !== square ? square : null;
-  drawBoard();
-  return false;
-}
-
-// Show my move at once, then confirm it with the server. If the server refuses, put it back.
-let pending = 0;
-async function playMove(from, to, promo, dropped) {
-  if (local) return localMove(from, to, promo, dropped);
-  const m = legalTo(from, to).find(x => !x.promo || x.promo === promo);
-  if (!m) return;
-  const before = view, mine = session;
-  const next = Rules.apply(state, m), fen = Rules.toFen(next), san = Rules.san(state, m);
-  const clock = { w: view.clock.w, b: view.clock.b, running: null };
-  if (view.clock.running) clock[view.you] = Math.max(0, clock[view.you] - (Date.now() - received)) + view.tc.inc * 1000;
-  if (view.moves.length >= 1 && view.tc.base) clock.running = next.turn;
-  view = Object.assign({}, view, { fen, clock, moves: view.moves.concat(san), history: view.history.concat({ fen, last: [from, to] }),
-    firstMove: view.moves.length < 1 ? 30000 : null, drawOffer: view.drawOffer === view.you ? view.drawOffer : null });
-  state = next; received = Date.now(); ply = view.moves.length; pending = ply;
-  if (dropped) skipSlide = true;
-  soundFor(before);
-  render();
-  review();
-  const data = await api('move', { room, token, from, to, promo });
-  if (mine !== session) return;
-  pending = 0;
-  if (data) return apply(data);
-  shownBefore = null; view = before; state = Rules.parse(view.fen); received = Date.now(); ply = view.moves.length; selected = null;
-  render();
-  connect();
-}
-
-function askPromotion(from, to) {
-  const box = $('promo').firstElementChild;
-  box.innerHTML = '';
-  for (const promo of 'qrbn') {
-    const b = document.createElement('button');
-    b.setAttribute('aria-label', ROLE[promo]);
-    b.appendChild(piece(view.you === 'w' ? promo.toUpperCase() : promo));
-    b.onclick = () => { $('promo').classList.add('hidden'); playMove(from, to, promo); };
-    box.appendChild(b);
-  }
-  $('promo').classList.remove('hidden');
-}
-
-const bottomColor = () => {
-  const mine = view.you || 'w';
-  return flipped ? (mine === 'w' ? 'b' : 'w') : mine;
-};
-
-/* The 64 squares are created once and only updated, which keeps the board steady. */
-const squares = [];
-for (let n = 0; n < 64; n++) { const el = document.createElement('div'); squares.push(el); $('board').appendChild(el); }
-const squareEl = name => squares.find(el => el.dataset.square === name);
-let shownBefore = null, skipSlide = false, drag = null;
-
-function drawBoard() {
-  const node = preview || view.history[ply];
-  const shown = Rules.parse(node.fen);
-  const last = node.last;
-  const bottom = bottomColor();
-  const targets = !selected || (!latest() && !retry) ? [] : canPremove() && !retry ? premoveTargets(selected)
-    : Rules.legal(shown).filter(m => Rules.name(m.from) === selected).map(m => Rules.name(m.to));
-  const checked = Rules.inCheck(shown, shown.turn) ? shown.board.indexOf(shown.turn === 'w' ? 'K' : 'k') : -1;
-  for (let n = 0; n < 64; n++) {
-    const i = bottom === 'w' ? n : 63 - n;
-    const square = Rules.name(i), p = shown.board[i], el = squares[n];
-    let cls = 'sq ' + ((Math.floor(i / 8) + i % 8) % 2 ? 'dark' : 'light');
-    if (last && last.includes(square)) cls += ' last';
-    if (selected === square) cls += ' sel';
-    if (i === checked) cls += ' check';
-    if (targets.includes(square)) cls += p ? ' hint cap' : ' hint';
-    if (p && Rules.colorOf(p) === view.you && (myTurn() || canPremove())) cls += ' mine';
-    if (canPremove() && targets.includes(square)) cls += ' pre';
-    if (premove && (premove.from === square || premove.to === square)) cls += ' premove';
-    if (drag && drag.moved && drag.from === square) cls += ' dragging';
-    el.className = cls;
-    const mark = !preview && last && last[1] === square ? labelAt(ply) : null;
-    const key = [square, p, n].join();
-    el.dataset.square = square;
-    let badge = el.querySelector('.badge');
-    if (badge && badge.dataset.mark !== mark) { badge.remove(); badge = null; }
-    if (mark && !badge) {
-      badge = document.createElement('span');
-      badge.className = 'badge ' + mark;
-      badge.dataset.mark = mark;
-      badge.textContent = TYPES[mark][0];
-      el.appendChild(badge);
-    }
-    if (el.dataset.key === key) continue;
-    el.dataset.key = key;
-    for (const old of el.querySelectorAll('piece, .coord')) old.remove();
-    if (p) el.appendChild(piece(p));
-    const label = (c, text) => { const t = document.createElement('span'); t.className = 'coord ' + c; t.textContent = text; el.appendChild(t); };
-    if (n % 8 === 7) label('r', square[1]);
-    if (n >= 56) label('f', square[0]);
-  }
-  animate(shown, bottom);
-  drawSketch();
-}
-
-function slide(a, b) {
-  const start = squareEl(a), end = squareEl(b), el = end.querySelector('piece');
-  if (!el) return;
-  const x = start.offsetLeft - end.offsetLeft, y = start.offsetTop - end.offsetTop;
-  el.animate([{ transform: `translate(${x}px, ${y}px)`, zIndex: 3 }, { transform: 'translate(0, 0)', zIndex: 3 }],
-    { duration: calm ? 0 : 280, easing: 'cubic-bezier(.25, .8, .25, 1)' });
-}
-
-// Slide pieces when the board steps one move forward or back.
-function animate(shown, bottom) {
-  if (preview) {
-    shownBefore = null;
-    if (preview.last && !preview.slid) { preview.slid = true; slide(...preview.last); }
-    return;
-  }
-  const old = shownBefore;
-  shownBefore = { game: room + ':' + view.game, ply, bottom, board: shown.board };
-  const skip = skipSlide;
-  skipSlide = false;
-  if (!old || old.game !== shownBefore.game || old.bottom !== bottom || Math.abs(ply - old.ply) !== 1) return;
-  const forward = ply > old.ply;
-  const step = view.history[forward ? ply : old.ply];
-  if (!step || !step.last) return;
-  const [from, to] = step.last;
-  if (!skip) forward ? slide(from, to) : slide(to, from);
-  if (pieceAt(shown.board, forward ? to : from)?.toLowerCase() === 'k' && Math.abs(from.charCodeAt(0) - to.charCodeAt(0)) === 2) {
-    const rank = from[1], short = to[0] === 'g';
-    const a = (short ? 'h' : 'a') + rank, b = (short ? 'f' : 'd') + rank;
-    forward ? slide(a, b) : slide(b, a);
-  }
-  if (!forward) return;
-  // Fade out whatever was captured (including en passant).
-  for (let i = 0; i < 64; i++) {
-    const name = Rules.name(i), gone = old.board[i];
-    if (!gone || name === from || (shown.board[i] && name !== to)) continue;
-    if (name !== to && pieceAt(shown.board, to)?.toLowerCase() !== 'p') continue;
-    const ghost = piece(gone);
-    squareEl(name).appendChild(ghost);
-    ghost.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.6)' }],
-      { duration: calm ? 0 : 260, easing: 'ease-in' }).onfinish = () => ghost.remove();
-  }
-}
-
-/* ---- Tap or drag ---- */
-const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-function endDrag() {
-  if (drag && drag.ghost) drag.ghost.remove();
-  for (const el of squares) el.classList.remove('dragging');
-  drag = null;
-}
-
-$('board').addEventListener('pointerdown', e => {
-  const el = e.target.closest('.sq');
-  if (!el || !view || !e.isPrimary || e.button > 0) return;
-  const square = el.dataset.square;
-  endDrag();
-  if (sketching) { sketchFrom = { id: e.pointerId, square }; return; }
-  const early = canPremove();
-  if (retry) { retryTap(square); return; }
-  if (!myTurn() && !early) return;
-  if (!ownPiece(square) || (early && selected && premoveTargets(selected).includes(square))) { tap(square); return; }
-  if (early) premove = null;
-  const again = selected === square;
-  selected = square;
-  drawBoard();
-  drag = { id: e.pointerId, from: square, x: e.clientX, y: e.clientY, again, moved: false, ghost: null };
-});
-
-window.addEventListener('pointermove', e => {
-  if (!drag || e.pointerId !== drag.id) return;
-  if (!drag.moved) {
-    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
-    const size = squares[0].offsetWidth;
-    drag.moved = true;
-    drag.ghost = piece(pieceAt(state.board, drag.from));
-    drag.ghost.classList.add('ghost');
-    drag.ghost.style.width = drag.ghost.style.height = size + 'px';
-    document.body.appendChild(drag.ghost);
-    squareEl(drag.from).classList.add('dragging');
-  }
-  const size = drag.ghost.offsetWidth;
-  drag.ghost.style.left = e.clientX - size / 2 + 'px';
-  drag.ghost.style.top = e.clientY - size / 2 + 'px';
-});
-
-window.addEventListener('pointerup', e => {
-  if (!drag || e.pointerId !== drag.id) return;
-  const { moved, again, from } = drag;
-  endDrag();
-  if (!view) return;
-  if (!moved) { if (again) { selected = null; drawBoard(); } return; }
-  const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('#board .sq');
-  if (target && target.dataset.square !== from && selected === from &&
-      (canPremove() ? premoveTargets(from).includes(target.dataset.square) : legalTo(from, target.dataset.square).length))
-    tap(target.dataset.square, true);
-  else drawBoard();
-});
-window.addEventListener('pointercancel', () => { endDrag(); if (view) drawBoard(); });
-
-/* ---- Arrows for calculating (private to this phone) ---- */
-let sketching = false, sketchFrom = null, marks = [], marksFor = '', preview = null;
-const NS = 'http://www.w3.org/2000/svg';
-const shape = (parent, tag, attrs) => { const el = document.createElementNS(NS, tag); for (const k in attrs) el.setAttribute(k, attrs[k]); parent.appendChild(el); return el; };
-const centre = square => { const i = squares.indexOf(squareEl(square)); return [i % 8 + .5, Math.floor(i / 8) + .5]; };
-
-function arrow(svg, from, to, color) {
-  const [x1, y1] = centre(from), [x2, y2] = centre(to), angle = Math.atan2(y2 - y1, x2 - x1);
-  const at = (back, side) => (x2 - back * Math.cos(angle) - side * Math.sin(angle)) + ' ' + (y2 - back * Math.sin(angle) + side * Math.cos(angle));
-  shape(svg, 'path', { d: `M${x1} ${y1}L${at(.4, 0)}`, class: 'shaft', stroke: color, pathLength: 1 });
-  shape(svg, 'path', { d: `M${at(0, 0)}L${at(.45, .3)}L${at(.45, -.3)}Z`, fill: color });
-}
-
-// Arrows are numbered in the order drawn and alternate green and red: your idea, then the reply.
-function drawSketch() {
-  const key = [room, view.game, ply, view.history[ply].fen].join();
-  if (key !== marksFor) { marks = []; marksFor = key; }
-  $('board').querySelector('svg.sketch')?.remove();
-  if (!marks.length) return;
-  const svg = shape($('board'), 'svg', { class: 'overlay sketch', viewBox: '0 0 8 8' });
-  let step = 0;
-  for (const m of marks) {
-    if (m.from === m.to) { const [cx, cy] = centre(m.from); shape(svg, 'circle', { cx, cy, r: .45, fill: 'none', stroke: '#f0a818', 'stroke-width': .09 }); continue; }
-    const color = step++ % 2 ? '#c5302bcc' : '#15781bcc';
-    arrow(svg, m.from, m.to, color);
-    const [x1, y1] = centre(m.from), [x2, y2] = centre(m.to), x = x1 + (x2 - x1) * .5, y = y1 + (y2 - y1) * .5;
-    shape(svg, 'circle', { cx: x, cy: y, r: .2, fill: color });
-    shape(svg, 'text', { x, y: y + .09, 'text-anchor': 'middle', fill: '#fff', 'font-size': .26, 'font-weight': 700 }).textContent = step;
-  }
-}
-
-window.addEventListener('pointerup', e => {
-  if (!sketchFrom || e.pointerId !== sketchFrom.id) return;
-  const from = sketchFrom.square, to = document.elementFromPoint(e.clientX, e.clientY)?.closest('#board .sq')?.dataset.square;
-  sketchFrom = null;
-  if (!to || !view) return;
-  const at = marks.findIndex(m => m.from === from && m.to === to);
-  if (at < 0) marks.push({ from, to }); else marks.splice(at, 1);
-  drawSketch();
-});
-window.addEventListener('pointercancel', () => sketchFrom = null);
-
-function setSketch(on) {
-  sketching = on; selected = null; premove = null;
-  $('sketchBtn').classList.toggle('on', on);
-  $('sketchBtn').setAttribute('aria-pressed', on);
-  $('sketchBar').classList.toggle('hidden', !on);
-  $('board').classList.toggle('sketching', on);
-  if (!on) marks = [];
-  if (view) drawBoard();
-}
-$('sketchBtn').onclick = () => setSketch(!sketching);
-$('undoMark').onclick = () => { marks.pop(); drawSketch(); };
-$('clearMarks').onclick = () => { marks = []; drawSketch(); };
-
-/* ---- Side panel ---- */
-function speedName(tc) {
-  if (!tc.base) return 'Unlimited';
-  const total = tc.base * 60 + 40 * tc.inc;
-  return total < 180 ? 'Bullet' : total < 480 ? 'Blitz' : total < 1500 ? 'Rapid' : 'Classical';
-}
-
-function resultText(r) {
-  if (r.aborted) return r.by ? COLOR[r.by] + ' aborted the game' : 'Game aborted';
-  const how = {
-    checkmate: 'Checkmate', stalemate: 'Stalemate', agreement: 'Draw by agreement', repetition: 'Threefold repetition',
-    material: 'Insufficient material', fifty: 'Fifty-move rule',
-    resign: COLOR[r.loser] + ' resigned', timeout: COLOR[r.loser] + ' time out'
-  }[r.reason];
-  return how + ' • ' + (r.winner ? COLOR[r.winner] + ' is victorious' : 'Draw');
-}
-
-function render() {
-  if (!(view.joined.w && view.joined.b)) {
-    page('wait');
-    $('speed').textContent = speedName(view.tc);
-    $('tcText').textContent = view.tc.base ? view.tc.base + '+' + view.tc.inc : '∞';
-    $('sideText').textContent = { white: 'White', black: 'Black', random: 'Random side' }[view.side];
-    return;
-  }
-  page('game');
-  drawBoard();
-  const bottom = bottomColor(), top = bottom === 'w' ? 'b' : 'w';
-  for (const [pos, color] of [['Top', top], ['Bottom', bottom]]) {
-    const dot = document.createElement('span');
-    dot.className = 'dot' + (view.online[color] ? ' on' : '');
-    const turn = !view.result && state.turn === color;
-    const who = document.createElement('small');
-    who.textContent = COLOR[color] + (turn ? (view.you === color ? ' · your turn' : ' · to move') : '');
-    $('player' + pos).classList.toggle('turn', turn);
-    const name = view.names?.[color] || (local && view.you === color ? myName() : '');
-    $('player' + pos).replaceChildren(dot, view.you === color ? (name ? name + ' (you)' : 'You')
-      : local ? 'Computer · level ' + local.level + (turn ? ' · thinking…' : '') : name || 'Anonymous', who);
-  }
-
-  const player = !!view.you, over = !!view.result, early = view.moves.length < 2;
-  $('playBtns').classList.toggle('hidden', !player || over);
-  $('abort').classList.toggle('hidden', !early || !!local);
-  $('takeback').disabled = !local && (view.takeback === view.you || !view.history.slice(0, -1).some(h => h.fen.split(' ')[1] === view.you));
-  $('takeOffer').classList.toggle('hidden', !!local || over || !player || !view.takeback || view.takeback === view.you);
-  $('draw').classList.toggle('hidden', !!local);
-  $('draw').disabled = early || !!view.drawOffer;
-  $('resign').disabled = early && !local;
-  $('offer').classList.toggle('hidden', over || !player || !view.drawOffer || view.drawOffer === view.you);
-  $('endBtns').classList.toggle('hidden', !over);
-  $('rematch').classList.toggle('hidden', !player);
-  $('rematch').classList.toggle('glow', player && !!view.rematch && view.rematch !== view.you);
-  $('rematch').textContent = view.rematch && view.rematch === view.you ? 'REMATCH OFFER SENT' : 'REMATCH';
-  $('more').classList.toggle('hidden', !player || over || !view.tc.base || !!local);
-  $('newOpp').textContent = local ? 'NEW GAME' : 'NEW OPPONENT';
-  $('result').classList.toggle('hidden', !over);
-  if (over) $('result').textContent = resultText(view.result);
-
-  const shownMark = labelAt(ply);
-  $('insight').className = shownMark || 'hidden';
-  if (shownMark) $('insight').textContent = TYPES[shownMark][0] + '  ' + view.moves[ply - 1] + ' ' + TYPES[shownMark][1];
-  if (over && reviewOn && view.moves.length) $('result').append(document.createElement('br'), summary());
-
-  const list = $('moves');
-  list.innerHTML = '';
-  view.moves.forEach((san, i) => {
-    if (i % 2 === 0) { const n = document.createElement('span'); n.textContent = i / 2 + 1; list.appendChild(n); }
-    const b = document.createElement('button');
-    b.textContent = san;
-    const mark = labelAt(i + 1);
-    if (mark) {
-      const m = document.createElement('i');
-      m.className = 'mark ' + mark;
-      m.textContent = TYPES[mark][0];
-      b.appendChild(m);
-    }
-    if (ply === i + 1) b.className = 'on';
-    b.onclick = () => go(i + 1);
-    list.appendChild(b);
-    if (i % 2 === 1) return;
-    if (i === view.moves.length - 1) list.appendChild(document.createElement('div'));
-  });
-  if (latest()) list.scrollTop = list.scrollHeight;
-  $('first').disabled = $('prev').disabled = ply === 0;
-  $('next').disabled = $('end').disabled = latest();
-  $('openReport').classList.toggle('hidden', !over || !view.moves.length);
-  recordGame();
-  if (room === 'archive') $('rematch').classList.add('hidden');
-  if (!over && (reportOpen || studying)) closeStudy(); // a rematch has started
-  drawBar();
-  drawCoach();
-  drawArrow();
-  drawReport();
-  tick();
-}
-
-function go(n) {
-  stopPlayback();
-  stepTo(n);
-}
-
-function stepTo(n) {
-  preview = null; retry = null; peek = 0;
-  setTimeout(review);
-  ply = Math.max(0, Math.min(view.moves.length, n));
-  selected = null;
-  render();
-}
-
-function clockText(ms) {
-  const s = Math.floor(ms / 1000), two = n => String(n).padStart(2, '0');
-  if (s >= 3600) return Math.floor(s / 3600) + ':' + two(Math.floor(s / 60) % 60) + ':' + two(s % 60);
-  return two(Math.floor(s / 60)) + ':' + two(s % 60) + (ms < 10000 ? '.' + Math.floor(ms % 1000 / 100) : '');
-}
-
-function tick() {
-  if (!view || !(view.joined.w && view.joined.b)) return;
-  const passed = Date.now() - received;
-  const bottom = bottomColor();
-  for (const [pos, color] of [['Top', bottom === 'w' ? 'b' : 'w'], ['Bottom', bottom]]) {
-    const running = view.clock.running === color;
-    const ms = Math.max(0, view.clock[color] - (running ? passed : 0));
-    const el = $('clock' + pos).firstElementChild;
-    el.textContent = view.tc.base ? clockText(ms) : '∞';
-    el.classList.toggle('run', running);
-    if (local && running && ms <= 0) return localTimeout();
-    const low = !!view.tc.base && ms < 10000 && !view.result;
-    if (low && running && color === view.you && !el.classList.contains('low')) sound('lowtime');
-    el.classList.toggle('low', low);
-  }
-  const waiting = view.firstMove !== null && view.you === state.turn;
-  $('firstMove').classList.toggle('hidden', !waiting);
-  if (waiting) {
-    const b = document.createElement('b');
-    b.textContent = Math.ceil(Math.max(0, view.firstMove - passed) / 1000);
-    $('firstMove').replaceChildren(b, ' seconds to play the first move');
-  }
-}
-setInterval(tick, 100);
-
-/* ---- Buttons ---- */
-$('first').onclick = () => go(0);
-$('prev').onclick = () => go(ply - 1);
-$('next').onclick = () => go(ply + 1);
-$('end').onclick = () => go(view.moves.length);
-$('menuBtn').onclick = () => $('menu').classList.toggle('hidden');
-$('flip').onclick = () => { flipped = !flipped; render(); };
-function drawToggles() {
-  $('soundBtn').textContent = 'Sound: ' + (soundOn ? 'on' : 'off');
-  $('reviewBtn').textContent = 'Review: ' + (reviewOn ? 'on' : 'off');
-}
-engine = startBackup();
-engineName = 'basic backup';
-startStockfish().then(ready => { engine = ready; engineName = 'Stockfish 19'; }).catch(() => {});
-$('soundBtn').onclick = () => { soundOn = !soundOn; store.set('sound', soundOn ? 'on' : 'off'); drawToggles(); };
-$('reviewBtn').onclick = () => {
-  reviewOn = !reviewOn; store.set('review', reviewOn ? 'on' : 'off'); drawToggles();
-  if (view) { render(); review(); }
-};
-drawToggles();
-$('leave').onclick = $('newOpp').onclick = home;
-$('more').onclick = () => act('action', { room, token, type: 'moretime' });
-$('promo').onclick = e => { if (e.target === $('promo')) $('promo').classList.add('hidden'); };
-$('cancel').onclick = async () => {
-  const body = { room, token };
-  disconnect();
-  if (await api('cancel', body)) home(); else connect();
-};
-$('share').onclick = async () => {
-  const link = location.origin + '/?game=' + room;
-  try {
-    if (navigator.share) await navigator.share({ title: 'Play chess with me', url: link });
-    else { await navigator.clipboard.writeText(link); showError('Link copied. Send it to your friend.'); }
-  } catch (e) { if (e.name !== 'AbortError') prompt('Copy this link', link); }
-};
-for (const b of document.querySelectorAll('[data-act]')) {
-  b.onclick = () => {
-    const type = b.dataset.act;
-    // Resign and draw need a second tap, so a slip doesn't end the game.
-    if (b.closest('#playBtns') && type !== 'abort' && type !== 'takeback' && !b.classList.contains('confirm')) {
-      b.classList.add('confirm');
-      setTimeout(() => b.classList.remove('confirm'), 3000);
-      return;
-    }
-    b.classList.remove('confirm');
-    if (local) return localAction(type);
-    act('action', { room, token, type });
-  };
-}
-const invited = new URLSearchParams(location.search).get('game');
-drawNames();
-if (invited) join(invited.toUpperCase());
-else if (new URLSearchParams(location.search).get('play') === 'computer') resumeComputer();
-</script>
-</body>
-</html>
+  
