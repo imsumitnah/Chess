@@ -54,7 +54,7 @@ function newGame(room) {
   const ms = room.tc.base * 60000;
   Object.assign(room, {
     state, moves: [], history: [{ fen: R.toFen(state), last: null }],
-    result: null, drawOffer: null, rematch: null,
+    result: null, drawOffer: null, rematch: null, takeback: null,
     time: { w: ms, b: ms }, since: Date.now(),
     seen: { [R.positionKey(state)]: 1 }
   });
@@ -97,7 +97,9 @@ async function createRoom(body) {
   const room = { rev: 1, tc, side, players: { w: null, b: null }, ping: { w: 0, b: 0 }, game: 1 };
   newGame(room);
   const token = crypto.randomUUID();
-  room.players[side === 'white' ? 'w' : side === 'black' ? 'b' : crypto.randomInt(2) ? 'w' : 'b'] = token;
+  const mine = side === 'white' ? 'w' : side === 'black' ? 'b' : crypto.randomInt(2) ? 'w' : 'b';
+  room.players[mine] = token;
+  room.names = { [mine]: cleanName(body.name) };
   do room.code = crypto.randomBytes(4).toString('hex').slice(0, 6).toUpperCase();
   while (!await store.add(room.code, JSON.stringify(room)));
   return { room: room.code, token };
@@ -106,12 +108,14 @@ async function createRoom(body) {
 const colorFor = (room, token) =>
   token && room.players.w === token ? 'w' : token && room.players.b === token ? 'b' : null;
 
+const cleanName = n => typeof n === 'string' ? n.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 20) : '';
+
 function view(room, token) {
   const online = c => Date.now() - room.ping[c] < 25000;
   return {
     rev: room.rev, room: room.code, you: colorFor(room, token), game: room.game, tc: room.tc, side: room.side,
     fen: R.toFen(room.state), moves: room.moves, history: room.history, result: room.result,
-    drawOffer: room.drawOffer, rematch: room.rematch,
+    names: room.names || {}, drawOffer: room.drawOffer, rematch: room.rematch, takeback: room.takeback || null,
     clock: { w: timeLeft(room, 'w'), b: timeLeft(room, 'b'), running: clockRunning(room) ? room.state.turn : null },
     firstMove: both(room) && !room.result && room.moves.length < 2
       ? Math.max(0, room.since + FIRST_MOVE_MS - Date.now()) : null,
@@ -135,6 +139,7 @@ function move(room, color, body) {
   room.since = Date.now();
   room.history.push({ fen: R.toFen(next), last: [body.from, body.to] });
   if (room.drawOffer !== color) room.drawOffer = null;
+  room.takeback = null;
   const key = R.positionKey(next);
   room.seen[key] = (room.seen[key] || 0) + 1;
 
@@ -148,6 +153,24 @@ function move(room, color, body) {
   return null;
 }
 
+// Go back to the last position where "color" was to move.
+const turnAt = (room, i) => room.history[i].fen.split(' ')[1];
+function takebackIndex(room, color) {
+  for (let i = room.moves.length - 1; i >= 0; i--) if (turnAt(room, i) === color) return i;
+  return -1;
+}
+
+function rewind(room, i) {
+  if (clockRunning(room)) room.time[room.state.turn] = timeLeft(room, room.state.turn);
+  room.history = room.history.slice(0, i + 1);
+  room.moves = room.moves.slice(0, i);
+  room.state = R.parse(room.history[i].fen);
+  room.seen = {};
+  for (const h of room.history) { const key = R.positionKey(R.parse(h.fen)); room.seen[key] = (room.seen[key] || 0) + 1; }
+  room.since = Date.now();
+  room.takeback = room.drawOffer = null;
+}
+
 function action(room, color, type) {
   expire(room);
   const foe = other(color);
@@ -158,11 +181,15 @@ function action(room, color, type) {
     if (room.drawOffer === foe) finish(room, { winner: null, reason: 'agreement' });
     else room.drawOffer = color;
   } else if (type === 'decline' && room.drawOffer === foe) room.drawOffer = null;
+  else if (type === 'takeback' && playing && room.takeback === foe) rewind(room, takebackIndex(room, foe));
+  else if (type === 'takeback' && playing && takebackIndex(room, color) >= 0) room.takeback = color;
+  else if (type === 'untake' && room.takeback === foe) room.takeback = null;
   else if (type === 'moretime' && playing && room.tc.base) room.time[foe] += 15000;
   else if (type === 'rematch' && room.result) {
     if (room.rematch === foe) {
       // Both agreed: swap colours and start again.
       room.players = { w: room.players.b, b: room.players.w };
+      room.names = { w: room.names?.b, b: room.names?.w };
       room.game++;
       newGame(room);
     } else room.rematch = color;
@@ -220,9 +247,16 @@ function joinRoom(room, body) {
     const free = !room.players.w ? 'w' : !room.players.b ? 'b' : null;
     if (free) { // otherwise this visitor just watches
       room.players[free] = token;
+      room.names = Object.assign({}, room.names, { [free]: cleanName(body.name) });
       room.since = room.ping[free] = Date.now();
       dirty = true;
     }
+  }
+  // Someone who logs in after joining gets their new name shown.
+  const color = colorFor(room, token), name = cleanName(body.name);
+  if (color && (room.names?.[color] || '') !== name) {
+    room.names = Object.assign({}, room.names, { [color]: name });
+    dirty = true;
   }
   return answer(200, { room: room.code, token }, dirty);
 }
