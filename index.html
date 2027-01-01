@@ -303,6 +303,19 @@
   #chatForm { display: flex; gap: 6px; }
   #chatText { flex: 1; min-width: 0; padding: 10px; border-radius: 6px; border: 1px solid #555; background: #262421; color: #eee; font: inherit; }
   #chatForm button { background: #629924; color: #fff; border-radius: 6px; padding: 0 16px; font-weight: 700; }
+  #pop { position: fixed; left: 8px; right: 8px; bottom: 8px; max-width: 420px; margin: 0 auto; z-index: 30; border-radius: 12px; overflow: hidden;
+    background: #262421; color: #eee; box-shadow: 0 8px 30px #000a; animation: popup .28s ease-out; max-height: calc(100vh - 16px); overflow-y: auto; }
+  @keyframes popup { from { transform: translateY(40px); opacity: 0; } }
+  #pop .ptitle { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; color: #fff; font-weight: 700; background: #6f9e34; }
+  #pop .ptitle button { font-size: 1.2rem; padding: 0 6px; }
+  #pop p { margin: 0; padding: 8px 12px; font-size: .92rem; line-height: 1.35; }
+  #pop .showbest { display: block; width: calc(100% - 16px); margin: 0 8px 8px; padding: 9px; border-radius: 6px; background: #629924; color: #fff; font-weight: 700; }
+  #pop .mini { position: relative; width: min(62vw, 230px); margin: 0 auto 10px; }
+  #pop .mini div { position: relative; }
+  #pop.brilliant .ptitle { background: #1baca6; } #pop.great .ptitle { background: #5c8bb0; } #pop.excellent .ptitle { background: #86a84a; }
+  #pop.good .ptitle { background: #77915f; } #pop.book .ptitle { background: #a88865; } #pop.forced .ptitle { background: #777; }
+  #pop.inaccuracy .ptitle { background: #c99a2e; } #pop.miss .ptitle { background: #d9684e; }
+  #pop.mistake .ptitle { background: #d97b2c; } #pop.blunder .ptitle { background: #ca3431; }
 </style>
 </head>
 <body class="cg-wrap">
@@ -1543,6 +1556,7 @@ async function act(path, body) {
 
 function home() {
   disconnect();
+  closePop(); popGame = '';
   room = token = view = state = null;
   history.replaceState(null, '', '/');
   page('home');
@@ -2005,6 +2019,7 @@ function render() {
   $('openReport').classList.toggle('hidden', !over || !view.moves.length);
   recordGame();
   drawChat();
+  checkPop();
   if (room === 'archive') $('rematch').classList.add('hidden');
   if (!over && (reportOpen || studying)) closeStudy(); // a rematch has started
   drawBar();
@@ -2080,6 +2095,105 @@ $('boardBtn').onclick = () => {
   boardColour = BOARDS[(BOARDS.indexOf(boardColour) + 1) % BOARDS.length];
   store.set('board', boardColour); drawBoardColour();
 };
+
+/* ---- Pop-up after your own move ---- */
+let popGame = '', popSeen = 0, popTimer = null;
+function closePop() { clearTimeout(popTimer); $('pop')?.remove(); }
+
+// Called on every redraw; shows one card for each new move of yours, once it has been analysed.
+function checkPop() {
+  const game = room + ':' + view.game, count = view.moves.length;
+  if (game !== popGame) { popGame = game; popSeen = count; closePop(); }
+  if (popSeen > count) { popSeen = count; closePop(); } // a move was taken back
+  if (!reviewOn) return closePop();
+  if (!view.you || room === 'archive' || reportOpen || studying) return closePop();
+  const mine = view.history[count].fen.split(' ')[1] === view.you ? count - 1 : count;
+  if (mine <= popSeen || mine < 1) return;
+  const label = labelAt(mine);
+  if (!label || !evals[view.history[mine - 1].fen] || !evals[view.history[mine].fen]) return; // still analysing
+  popSeen = mine;
+  showPop(mine, label);
+}
+
+
+// What a good move did, worked out from the board.
+function praise(n) {
+  const s = Rules.parse(view.history[n - 1].fen), next = Rules.parse(view.history[n].fen), san = view.moves[n - 1];
+  const [from, to] = view.history[n].last;
+  const m = Rules.legal(s).find(x => Rules.name(x.from) === from && Rules.name(x.to) === to);
+  const piece = pieceAt(s.board, from).toLowerCase(), out = [];
+  if (san.includes('#')) return ['Checkmate. You win the game.'];
+  const got = m && (m.enPassant ? 'p' : s.board[m.to]?.toLowerCase());
+  if (got) out.push('It captures a ' + NAMES[got] + '.');
+  if (san.includes('+')) out.push('It gives check, so the king must answer.');
+  if (san.startsWith('O-O')) out.push('Castling makes your king safer and brings a rook into play.');
+  if (san.includes('=')) out.push('Your pawn becomes a new piece.');
+  if ((piece === 'n' || piece === 'b') && from[1] === (view.you === 'w' ? '1' : '8')) out.push('It develops your ' + NAMES[piece] + '.');
+  if (['d4', 'e4', 'd5', 'e5'].includes(to) && (piece === 'p' || piece === 'n')) out.push('It takes space in the center.');
+  // Would the moved piece now win something if it could move again?
+  const again = Object.assign({}, next, { turn: view.you, ep: null });
+  const hit = m && Rules.legal(again).find(x => x.from === m.to && again.board[x.to] && again.board[x.to].toLowerCase() !== 'k' && exchange(again, x.to) >= 2);
+  if (hit) out.push('It attacks the ' + NAMES[again.board[hit.to].toLowerCase()] + ' on ' + Rules.name(hit.to) + '.');
+  return out;
+}
+
+function popText(n, label) {
+  const before = evals[view.history[n - 1].fen], after = evals[view.history[n].fen];
+  const was = Math.round(100 * chance(before.cp)), now = Math.round(100 * (1 - chance(after.cp)));
+  const bad = BAD.includes(label), out = [];
+  if (bad) {
+    const why = explain(n).replace(/ ?Best was [^ ]+\./, '');
+    if (why) out.push(why);
+    const s = Rules.parse(view.history[n].fen), uci = after.lines[0]?.uci;
+    const reply = uci && Rules.legal(s).find(x => Rules.name(x.from) + Rules.name(x.to) + (x.promo || '') === uci);
+    if (reply && !why.includes(Rules.san(s, reply) + ' now wins')) out.push((local ? 'The computer' : 'Your friend') + "'s strongest reply is " + Rules.san(s, reply) + '.');
+    out.push('Your winning chances went from ' + was + '% to ' + now + '%.');
+  } else {
+    if (['brilliant', 'great', 'book', 'forced'].includes(label)) out.push(explain(n) || 'There was no other legal move.');
+    out.push(...praise(n));
+    if (!out.length) out.push(label === 'best' ? 'This is the engine\u2019s top choice.' : 'It keeps your position in good shape.');
+    out.push('Winning chances: ' + now + '%.');
+  }
+  return out.filter(Boolean).join(' ');
+}
+
+// A small diagram of the position before the move, with the best move as an arrow.
+function bestDiagram(n, best) {
+  const board = Rules.parse(view.history[n - 1].fen).board, mini = make('div', 'mini cg-wrap');
+  for (const el of squares) { // same way up as the main board
+    const name = el.dataset.square, p = pieceAt(board, name);
+    const cell = make('div', ('abcdefgh'.indexOf(name[0]) + Number(name[1])) % 2 ? 'dark' : 'light');
+    if (p) cell.appendChild(piece(p));
+    mini.appendChild(cell);
+  }
+  const svg = shape(mini, 'svg', { class: 'overlay', viewBox: '0 0 8 8' });
+  arrow(svg, best.from, best.to, '#15781b');
+  return mini;
+}
+
+function showPop(n, label) {
+  closePop();
+  const bad = BAD.includes(label), best = bad && bestOf(n);
+  const box = make('div', label);
+  box.id = 'pop';
+  box.setAttribute('role', 'status');
+  const head = make('div', 'ptitle');
+  const close = make('button', '', '✕');
+  close.setAttribute('aria-label', 'Close');
+  close.onclick = closePop;
+  head.append(make('span', '', TYPES[label][0] + '  ' + view.moves[n - 1] + ' ' + TYPES[label][1]), close);
+  box.append(head, make('p', '', popText(n, label)));
+  if (best) {
+    const more = make('button', 'showbest', 'Best move was ' + best.san + ' · show me');
+    more.onclick = () => {
+      clearTimeout(popTimer);
+      more.replaceWith(make('p', '', 'You could have played ' + best.san + ':'), bestDiagram(n, best));
+    };
+    box.appendChild(more);
+  }
+  document.body.appendChild(box);
+  popTimer = setTimeout(closePop, bad ? 12000 : 4500);
+}
 
 function go(n) {
   stopPlayback();
