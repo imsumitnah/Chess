@@ -115,6 +115,7 @@ function view(room, token) {
   return {
     rev: room.rev, room: room.code, you: colorFor(room, token), game: room.game, tc: room.tc, side: room.side,
     fen: R.toFen(room.state), moves: room.moves, history: room.history, result: room.result,
+    chat: colorFor(room, token) ? room.chat || [] : [],
     names: room.names || {}, drawOffer: room.drawOffer, rematch: room.rematch, takeback: room.takeback || null,
     clock: { w: timeLeft(room, 'w'), b: timeLeft(room, 'b'), running: clockRunning(room) ? room.state.turn : null },
     firstMove: both(room) && !room.result && room.moves.length < 2
@@ -171,6 +172,17 @@ function rewind(room, i) {
   room.takeback = room.drawOffer = null;
 }
 
+// Only the two players can write and read messages. The last 30 are kept.
+function say(room, color, text) {
+  const clean = typeof text === 'string' ? text.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 120) : '';
+  if (!clean) return 'Write a message first';
+  if (!both(room)) return 'Waiting for your friend to join';
+  const chat = room.chat || [];
+  room.chatN = (room.chatN || 0) + 1;
+  room.chat = chat.concat({ n: room.chatN, c: color, text: clean }).slice(-30);
+  return null;
+}
+
 function action(room, color, type) {
   expire(room);
   const foe = other(color);
@@ -190,6 +202,7 @@ function action(room, color, type) {
       // Both agreed: swap colours and start again.
       room.players = { w: room.players.b, b: room.players.w };
       room.names = { w: room.names?.b, b: room.names?.w };
+      room.chat = (room.chat || []).map(m => ({ ...m, c: other(m.c) }));
       room.game++;
       newGame(room);
     } else room.rematch = color;
@@ -265,7 +278,7 @@ function play(room, body, path) {
   const color = colorFor(room, body.token);
   if (!color) return answer(403, { error: 'You are only watching this game' });
   const timedOut = expire(room);
-  const error = path === '/api/move' ? move(room, color, body) : action(room, color, body.type);
+  const error = path === '/api/move' ? move(room, color, body) : body.type === 'say' ? say(room, color, body.text) : action(room, color, body.type);
   if (error) return answer(400, { error }, timedOut);
   return answer(200, r => view(r, body.token), true);
 }
