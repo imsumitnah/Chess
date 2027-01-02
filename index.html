@@ -114,13 +114,6 @@
   #offer button { margin: 0 14px; padding: 8px 14px; background: #3a3836; border-radius: 6px; }
   #firstMove { background: #629924; color: #fff; text-align: center; padding: 11px; border-radius: 0 0 8px 8px; }
 
-  @media (min-width: 800px) and (orientation: landscape) {
-    #game { flex-direction: row; align-items: center; max-width: none; justify-content: center; gap: 26px; padding: 14px; }
-    #boardwrap { order: 0; width: min(calc(100vh - 4px), 64vw); flex: none; }
-    #side { display: flex; flex-direction: column; width: 420px; min-width: 0; flex: 0 1 420px; }
-    #side > * { order: 0; }
-    .player { margin: 0; border-radius: 0; }
-  }
 
   #error { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #c33; color: #fff; padding: 10px 16px; border-radius: 8px; z-index: 5; }
   #error:empty { display: none; }
@@ -427,6 +420,56 @@
   #result.fresh .rtable > * { animation: rise .35s ease-out backwards; }
   @keyframes letter { from { opacity: 0; transform: translateY(8px) scale(1.4); } }
   @media (prefers-reduced-motion: reduce) { #result * { animation: none !important; } }
+  #queen { position: fixed; right: 12px; bottom: 12px; width: 62px; height: 62px; padding: 4px; border-radius: 50%; z-index: 2;
+    background: #2b2a2e; border: 2px solid #ffd34d; box-shadow: 0 6px 18px #0008; animation: bob 3s ease-in-out infinite; }
+  body:has(#game:not(.hidden)) #queen { display: none; }
+  #queen svg, .qface svg { width: 100%; height: 100%; }
+  .qface { width: 52px; height: 52px; flex: none; animation: bob 3s ease-in-out infinite; }
+  .eyes { transform-origin: 32px 39px; animation: blink 4s infinite; }
+  @keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+  @keyframes bob { 50% { transform: translateY(-4px); } }
+  #say { position: fixed; top: 8px; left: 8px; right: 8px; max-width: 420px; margin: 0 auto; z-index: 32; display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    padding: 10px 12px; border-radius: 16px; background: #fff; color: #222; font-weight: 600; box-shadow: 0 10px 30px #0008; animation: drop .35s ease-out; }
+  @keyframes drop { from { opacity: 0; transform: translateY(-40px); } }
+  #say .sayText { flex: 1; min-width: 0; }
+  #say .ch { display: inline-block; animation: letter .25s ease-out backwards; }
+  #sayClose { align-self: flex-start; color: #666; font-size: 1.1rem; }
+  #sayLearn { width: 100%; padding: 9px; border-radius: 10px; background: #629924; color: #fff; font-weight: 700; }
+  #lesson { position: fixed; inset: 0; z-index: 34; background: #000b; display: flex; align-items: center; justify-content: center; padding: 10px; }
+  #lesson .card2 { width: 100%; max-width: 380px; max-height: 100%; overflow-y: auto; background: #262421; color: #eee; border-radius: 18px; padding: 14px; }
+  body.glass #lesson .card2 { background: #17191ce6; border: 1px solid #ffffff2e; }
+  #lesson header { display: flex; align-items: center; gap: 10px; }
+  #lesson header > div:nth-child(2) { flex: 1; }
+  #lesson header small { color: #aaa; } #lessonTitle { font: 800 1.35rem Georgia, serif; }
+  #lessonClose { font-size: 1.3rem; }
+  #lessonText { min-height: 4.2em; margin: 10px 0; line-height: 1.4; }
+  #lessonText .ch { animation: fade .2s ease-out backwards; animation-duration: .15s; }
+  @keyframes fade { from { opacity: 0; } }
+  #lessonBoard .mini { position: relative; width: min(100%, 300px, 44vh); margin: 0 auto; } #lessonBoard .mini div { position: relative; }
+  .lnav { display: flex; gap: 8px; margin-top: 12px; }
+  .lnav button { flex: 1; padding: 12px; border-radius: 10px; background: #ffffff1f; font-weight: 700; }
+  #lessonNext { background: #629924; color: #fff; }
+  @media (prefers-reduced-motion: reduce) { #queen, .qface, .eyes, #say .ch, #lessonText .ch { animation: none !important; } }
+  /* Wide screens: the board fills the height, and the panel beside it is the same height and scales with the screen. */
+  @media (min-width: 640px) and (orientation: landscape) {
+    #game { --z: 1; --side: clamp(260px, 36vw, 560px); --board: min(calc(100vh - 20px), calc(100vw - var(--side) - 74px));
+      flex-direction: row; align-items: center; justify-content: center; max-width: none; min-height: 100vh; gap: 20px; padding: 10px; }
+    #boardwrap { order: 0; width: auto; flex: none; }
+    #board { flex: none; width: var(--board); height: var(--board); }
+    #side { display: flex; flex-direction: column; flex: none; zoom: var(--z); width: calc(var(--side) / var(--z)); height: calc(var(--board) / var(--z)); min-width: 0; }
+    #side > * { order: 0; flex: none; }
+    #side > #sheet { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+    #side > #coach { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+    .player { margin: 0; border-radius: 0; }
+  }
+  @media (min-width: 1300px) and (min-height: 800px) and (orientation: landscape) { #game { --z: 1.3; } }
+  @media (min-width: 1900px) and (min-height: 1100px) and (orientation: landscape) { #game { --z: 1.6; } }
+  @media (max-height: 560px) and (orientation: landscape) {
+    .time { font-size: 1.7rem; letter-spacing: 2px; padding: 0 12px; }
+    .player { padding: 4px 10px; font-size: .85rem; }
+    .icons button { height: 38px; font-size: 1.3rem; } .icons svg { width: 22px; height: 22px; }
+    #nav button { padding: 5px 0; }
+  }
 </style>
 </head>
 <body class="cg-wrap">
@@ -495,7 +538,7 @@
       <div id="sketchBar" class="hidden"><span class="hint2">Drag for an arrow, tap to colour a square. Only you see them.</span>
         <div id="inks" role="group" aria-label="Colour"><button data-ink="orange" aria-label="Orange" aria-pressed="true"></button><button data-ink="red" aria-label="Red" aria-pressed="false"></button><button data-ink="green" aria-label="Green" aria-pressed="false"></button><button data-ink="blue" aria-label="Blue" aria-pressed="false"></button></div>
         <button id="movesMode" aria-pressed="false">Piece moves</button><button id="undoMark">Undo</button><button id="clearMarks">Clear</button></div>
-      <div id="menu" class="hidden"><button id="flip">Flip board</button><button id="soundBtn"></button><button id="reviewBtn"></button><button id="styleBtn">Style</button><button id="leave">Home</button></div>
+      <div id="menu" class="hidden"><button id="flip">Flip board</button><button id="soundBtn"></button><button id="reviewBtn"></button><button id="styleBtn">Style</button><button id="coachBtn">Queen coach</button><button id="leave">Home</button></div>
       <div id="insight" class="hidden" role="status"></div>
       <div id="opening" class="hidden"></div>
       <div id="odds"></div>
@@ -558,6 +601,14 @@
   <h3>Board colour</h3><div class="choices" id="boardChoices"></div>
   <h3>Pieces</h3><div class="choices" id="setChoices"></div>
   <button id="styleTheme"></button>
+</div></div>
+<button id="queen" aria-label="Queen coach: lessons"></button>
+<div id="say" class="hidden" role="status"><div class="qface"></div><div class="sayText"></div><button id="sayClose" aria-label="Close">✕</button><button id="sayLearn">Teach me chess</button></div>
+<div id="lesson" class="hidden" role="dialog" aria-label="Chess lessons"><div class="card2">
+  <header><div class="qface"></div><div><small id="lessonStep"></small><div id="lessonTitle"></div></div><button id="lessonClose" aria-label="Close">✕</button></header>
+  <p id="lessonText"></p>
+  <div id="lessonBoard"></div>
+  <div class="lnav"><button id="lessonPrev">◀ Back</button><button id="lessonNext">Next ▶</button></div>
 </div></div>
 <div id="promo" class="hidden"><div></div></div>
 <div id="error" role="alert"></div>
@@ -920,7 +971,7 @@ function classify(n) {
   return memo[id] = loss < 0.1 ? 'inaccuracy' : loss < 0.2 ? 'mistake' : 'blunder';
 }
 
-const labelAt = n => showing() && view && n ? classify(n) : null;
+const labelAt = n => view && n && visible() ? classify(n) : null;
 
 /* ---- Result card ---- */
 const ICONS = {
@@ -940,7 +991,7 @@ function typed(tag, cls, text, start) {
     w.setAttribute('aria-hidden', 'true');
     for (const ch of word) {
       const c = make('span', 'ch', ch);
-      c.style.animationDelay = (start + i++ * 35) + 'ms';
+      c.style.animationDelay = (start + i++ * (tag === 'span' ? 12 : 35)) + 'ms';
       w.appendChild(c);
     }
     el.append(w, ' ');
@@ -996,8 +1047,8 @@ function drawResult() {
 // The column beside the board: white's share of the winning chances.
 function drawBar() {
   const bar = $('bar');
-  bar.classList.toggle('hidden', !showing());
-  $('odds').classList.toggle('hidden', !showing());
+  bar.classList.toggle('hidden', !visible());
+  $('odds').classList.toggle('hidden', !visible());
   bar.classList.toggle('flipped', bottomColor() === 'b');
   const e = evals[view.history[ply].fen];
   if (!e) return; // keep the last value while the engine is thinking
@@ -1131,6 +1182,9 @@ $('loginForm').onsubmit = e => {
 /* ---- Game review ---- */
 let reportOpen = false, studying = false, retry = null, peek = 0;
 const showing = () => reviewOn || reportOpen || studying;
+// While a game is being played nothing is rated or suggested on screen. It all appears once the game ends.
+const inMatch = () => !!view && !view.result && room !== 'archive';
+const visible = () => showing() && !inMatch();
 const ORDER = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 const BAD = ['inaccuracy', 'mistake', 'miss', 'blunder'];
 const NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
@@ -1701,6 +1755,7 @@ function apply(data) {
   if (same) return tick(); // only the clocks moved, so leave the board alone
   if (old) soundFor(old);
   hearChat(old);
+  friendWatch(old);
   const fresh = !old || old.game !== view.game;
   if (fresh) { flipped = false; premove = null; }
   if (old && view.moves.length < old.moves.length) { premove = null; shownBefore = null; showError('Move taken back'); }
@@ -1906,9 +1961,11 @@ function drawBoard() {
     if (last && last.includes(square)) cls += ' last';
     if (selected === square) cls += ' sel';
     if (i === checked) cls += ' check';
-    if (targets.includes(square)) cls += p ? ' hint cap' : ' hint';
+    // No pre-move marker on your own pieces: it looks like a glitch, and a tap there picks that piece instead.
+    const marked = targets.includes(square) && !(canPremove() && !retry && p && Rules.colorOf(p) === view.you);
+    if (marked) cls += p ? ' hint cap' : ' hint';
     if (p && Rules.colorOf(p) === view.you && (myTurn() || canPremove())) cls += ' mine';
-    if (canPremove() && targets.includes(square)) cls += ' pre';
+    if (canPremove() && marked) cls += ' pre';
     if (premove && (premove.from === square || premove.to === square)) cls += ' premove';
     if (drag && drag.moved && drag.from === square) cls += ' dragging';
     el.className = cls;
@@ -1997,7 +2054,7 @@ $('board').addEventListener('pointerdown', e => {
   const early = canPremove();
   if (retry) { retryTap(square); return; }
   if (!myTurn() && !early) return;
-  if (!ownPiece(square) || (early && selected && premoveTargets(selected).includes(square))) { tap(square); return; }
+  if (!ownPiece(square)) { tap(square); return; } // dragging onto your own piece still sets a recapture pre-move
   if (early) premove = null;
   const again = selected === square;
   selected = square;
@@ -2043,8 +2100,8 @@ const shape = (parent, tag, attrs) => { const el = document.createElementNS(NS, 
 const centre = square => { const i = squares.indexOf(squareEl(square)); return [i % 8 + .5, Math.floor(i / 8) + .5]; };
 
 // Knight moves bend like an L (long side first); everything else is straight.
-function arrow(svg, from, to, color) {
-  const [x1, y1] = centre(from), [x2, y2] = centre(to), dx = x2 - x1, dy = y2 - y1;
+function arrow(svg, from, to, color, where = centre) {
+  const [x1, y1] = where(from), [x2, y2] = where(to), dx = x2 - x1, dy = y2 - y1;
   const knight = Math.abs(dx * dy) === 2;
   const bend = !knight ? [x1, y1] : Math.abs(dx) === 2 ? [x2, y1] : [x1, y2];
   const first = knight ? bend : [x2, y2];
@@ -2222,7 +2279,6 @@ function render() {
   $('openReport').classList.toggle('hidden', !over || !view.moves.length);
   recordGame();
   drawChat();
-  checkPop();
   drawExtras();
   if (room === 'archive') $('rematch').classList.add('hidden');
   if (!over && (reportOpen || studying)) closeStudy(); // a rematch has started
@@ -2274,10 +2330,7 @@ function hearChat(old) {
   const seen = Math.max(0, ...(old.chat || []).map(m => m.n));
   const fresh = (view.chat || []).filter(m => m.n > seen && m.c !== view.you).pop();
   if (!fresh) return;
-  bubble = fresh;
   sound('friend');
-  clearTimeout(bubbleTimer);
-  bubbleTimer = setTimeout(() => { bubble = null; if (view) render(); }, 4000);
 }
 
 const say = text => act('action', { room, token, type: 'say', text });
@@ -2488,9 +2541,9 @@ async function stayAwake(on) {
 let buzzed = '';
 function drawExtras() {
   const name = openingName(view.moves.slice(0, ply));
-  $('opening').classList.toggle('hidden', !name);
+  $('opening').classList.toggle('hidden', !name || inMatch());
   $('opening').textContent = name;
-  $('hintBtn').classList.toggle('hidden', !local);
+  $('hintBtn').classList.add('hidden'); // no suggestions during a game
   const live = room !== 'archive' && !view.result && !!view.you;
   stayAwake(live);
   // One short buzz when your friend has moved and it is your turn.
@@ -2500,6 +2553,103 @@ function drawExtras() {
     if (soundOn) try { navigator.vibrate?.(80); } catch {}
   }
 }
+
+/* ---- Queen coach: greeting, "friend is online" and lessons ---- */
+const QUEEN = '<svg viewBox="0 0 64 64" aria-hidden="true">' +
+  '<path d="M12 27L9 9l12 10L32 4l11 15L55 9l-3 18z" fill="#ffd34d" stroke="#8a5a00" stroke-width="2" stroke-linejoin="round"/>' +
+  '<circle cx="9" cy="9" r="3.500" fill="#ff5fa2"/><circle cx="32" cy="5" r="3.500" fill="#4fd6ff"/><circle cx="55" cy="9" r="3.500" fill="#ff5fa2"/>' +
+  '<ellipse cx="32" cy="41" rx="20" ry="19" fill="#fff4e6" stroke="#8a5a00" stroke-width="2"/>' +
+  '<g class="eyes" fill="#2b2040"><ellipse cx="24" cy="39" rx="3" ry="4"/><ellipse cx="40" cy="39" rx="3" ry="4"/></g>' +
+  '<circle cx="19" cy="47" r="3.500" fill="#ff9bb3" opacity=".7"/><circle cx="45" cy="47" r="3.500" fill="#ff9bb3" opacity=".7"/>' +
+  '<path d="M24 49q8 7 16 0" fill="none" stroke="#a33a52" stroke-width="2.500" stroke-linecap="round"/></svg>';
+for (const el of document.querySelectorAll('#queen, .qface')) el.innerHTML = QUEEN;
+
+let sayTimer = null;
+function queenSay(text, teach) {
+  clearTimeout(sayTimer);
+  document.querySelector('#say .sayText').replaceChildren(typed('div', '', text, 100));
+  $('sayLearn').classList.toggle('hidden', !teach);
+  $('say').classList.remove('hidden');
+  sayTimer = setTimeout(closeSay, 8000);
+}
+function closeSay() { clearTimeout(sayTimer); $('say').classList.add('hidden'); }
+
+function greeting(now = new Date()) {
+  const h = now.getHours(), day = now.getDay(), name = myName();
+  const hello = h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 17 ? 'Good afternoon' : h >= 17 && h < 21 ? 'Good evening' : 'Hello, night owl';
+  const wish = now.getMonth() === 0 && now.getDate() === 1 ? 'Happy New Year!'
+    : day === 0 ? 'Enjoy your Sunday.' : day === 6 ? 'Happy Saturday!' : day === 1 ? 'A fresh week starts today.' : day === 5 ? 'Happy Friday!'
+    : 'I hope your ' + now.toLocaleDateString('en', { weekday: 'long' }) + ' is going well.';
+  return hello + (name ? ', ' + name : '') + '! ' + wish + ' Shall we play some chess?';
+}
+
+// Called for each update from the server: tells you when your friend arrives or comes back.
+let toldAt = 0;
+const pageTitle = document.title;
+function friendWatch(old) {
+  if (local || room === 'archive' || !view.you) return;
+  const foe = view.you === 'w' ? 'b' : 'w';
+  const here = v => v && v.joined[foe] && v.online[foe];
+  if (view.moves.length && !view.result) return; // stay quiet once the game is under way
+  if (!here(view) || here(old) || Date.now() - toldAt < 30000) return;
+  toldAt = Date.now();
+  const name = view.names?.[foe] || 'Your friend';
+  queenSay((old ? '' : greeting() + ' ') + name + ' is online now.' + (old ? ' Have a lovely game!' : ''));
+  sound('friend');
+  if (soundOn) try { navigator.vibrate?.([60, 60, 60]); } catch {}
+  if (document.hidden) document.title = '\u25cf ' + name + ' is online';
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = pageTitle; });
+
+// Each lesson: title, words, a position, and either a square whose legal moves are shown or hand-picked arrows.
+const LESSONS = [
+  ['The goal', 'Chess is a battle of two armies. Trap the enemy king so it cannot escape: that is checkmate. White moves first.', 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'],
+  ['Pawn', 'Pawns walk forward one square, or two on their first move. They capture one square diagonally.', '4k3/8/8/8/8/3p4/4P3/4K3 w - - 0 1', 'e2'],
+  ['Knight', 'The knight moves in an L shape: two squares one way, then one to the side. It can jump over pieces.', '4k3/8/8/8/3N4/8/8/4K3 w - - 0 1', 'd4'],
+  ['Bishop', 'The bishop glides diagonally as far as the path is clear. It stays on one colour all game.', '4k3/8/8/8/3B4/8/8/4K3 w - - 0 1', 'd4'],
+  ['Rook', 'The rook moves in straight lines: up, down, left or right.', '4k3/8/8/8/3R4/8/8/4K3 w - - 0 1', 'd4'],
+  ['Queen', 'That is me! I move like a rook and a bishop together. Look after me, I am very useful.', '4k3/8/8/8/3Q4/8/8/4K3 w - - 0 1', 'd4'],
+  ['King', 'The king moves one square in any direction. He may never step into check.', '4k3/8/8/8/3K4/8/8/8 w - - 0 1', 'd4'],
+  ['Castling', 'The king moves two squares towards a rook, and the rook jumps over him. Neither may have moved, the squares between must be empty, and the king cannot castle out of, through or into check.', '4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1', [['e1', 'g1'], ['e1', 'c1', 'blue']]],
+  ['En passant', 'If an enemy pawn jumps two squares and lands beside yours, you may capture it as if it had moved one. Only on your very next move.', '4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1', [['d7', 'd5', 'red'], ['e5', 'd6']]],
+  ['Promotion', 'A pawn that reaches the far side becomes a queen, rook, bishop or knight.', '7k/4P3/8/8/8/8/8/4K3 w - - 0 1', [['e7', 'e8']]],
+  ['Check and mate', 'Check means the king is attacked. You must move him, block, or capture the attacker. Here the rook goes up for checkmate: the black king has no way out.', '6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1', [['a1', 'a8']]],
+  ['Good openings', 'Take the centre with a pawn, bring out knights and bishops, and castle early. Do not bring me out too soon!', 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', [['e2', 'e4'], ['g1', 'f3'], ['f1', 'c4']]]
+];
+let lesson = 0;
+const lessonAt = square => ['abcdefgh'.indexOf(square[0]) + .5, 8 - square[1] + .5]; // white at the bottom
+
+function drawLesson() {
+  const [title, text, fen, what] = LESSONS[lesson], state = Rules.parse(fen);
+  $('lessonStep').textContent = 'Lesson ' + (lesson + 1) + ' of ' + LESSONS.length;
+  $('lessonTitle').textContent = title;
+  $('lessonText').replaceChildren(typed('span', '', text, 0));
+  const board = make('div', 'mini cg-wrap');
+  for (let i = 0; i < 64; i++) {
+    const cell = make('div', (i + Math.floor(i / 8)) % 2 ? 'dark' : 'light');
+    if (state.board[i]) cell.appendChild(piece(state.board[i]));
+    board.appendChild(cell);
+  }
+  const svg = shape(board, 'svg', { class: 'overlay', viewBox: '0 0 8 8' });
+  const arrows = typeof what === 'string'
+    ? [...new Set(Rules.legal(state).filter(m => Rules.name(m.from) === what).map(m => Rules.name(m.to)))].map(to => [what, to])
+    : what || [];
+  for (const [from, to, colour] of arrows) arrow(svg, from, to, INK[colour || 'orange'], lessonAt);
+  $('lessonBoard').replaceChildren(board);
+  $('lessonPrev').disabled = lesson === 0;
+  $('lessonNext').textContent = lesson === LESSONS.length - 1 ? 'Finish ✓' : 'Next ▶';
+}
+function openLesson() { closeSay(); drawLesson(); $('lesson').classList.remove('hidden'); }
+const closeLesson = () => $('lesson').classList.add('hidden');
+$('queen').onclick = $('coachBtn').onclick = $('sayLearn').onclick = openLesson;
+$('sayClose').onclick = closeSay;
+$('lessonClose').onclick = closeLesson;
+$('lessonPrev').onclick = () => { lesson = Math.max(0, lesson - 1); drawLesson(); };
+$('lessonNext').onclick = () => {
+  if (lesson < LESSONS.length - 1) { lesson++; return drawLesson(); }
+  lesson = 0; closeLesson(); queenSay('Well done! You finished every lesson. Now try a game against the computer.');
+};
+setTimeout(() => { if (!toldAt) queenSay(greeting(), true); }, 600);
 
 function go(n) {
   stopPlayback();
