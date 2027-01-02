@@ -1391,7 +1391,7 @@ function show(next) {
   const old = view;
   view = next; state = Rules.parse(view.fen); received = Date.now(); ply = view.moves.length; selected = null;
   if (!old || old.game !== view.game) { flipped = false; premove = null; }
-  $('promo').classList.add('hidden');
+  closePromoAfterMove(!old || old.game !== view.game);
   if (old) soundFor(old); else sound('start');
   save();
   render();
@@ -1520,7 +1520,7 @@ function apply(data) {
   const fresh = !old || old.game !== view.game;
   if (fresh) { flipped = false; premove = null; }
   if (old && view.moves.length < old.moves.length) { premove = null; shownBefore = null; showError('Move taken back'); }
-  if (fresh || old.fen !== view.fen) { selected = null; ply = view.moves.length; $('promo').classList.add('hidden'); }
+  if (fresh || old.fen !== view.fen) { selected = null; ply = view.moves.length; closePromoAfterMove(fresh); }
   render();
   review();
   runPremove();
@@ -1602,6 +1602,8 @@ function tapPremove(square) {
     premove = { from: selected, to: square };
     selected = null;
     sound('premove');
+    const p = pieceAt(state.board, premove.from);
+    if (p.toLowerCase() === 'p' && (square[1] === '1' || square[1] === '8')) askPromotion(premove.from, square, true);
   } else {
     premove = null;
     selected = ownPiece(square) && selected !== square ? square : null;
@@ -1612,11 +1614,12 @@ function tapPremove(square) {
 
 function runPremove() {
   if (!premove || !myTurn()) return;
-  const { from, to } = premove;
+  const { from, to, promo } = premove;
   premove = null;
   const options = legalTo(from, to);
-  if (options.length) playMove(from, to, options[0].promo ? 'q' : undefined); // a premoved promotion makes a queen
-  else drawBoard();
+  if (options.length && options[0].promo && !promo && !$('promo').classList.contains('hidden')) return drawBoard(); // still choosing
+  if (options.length) playMove(from, to, options[0].promo ? promo || 'q' : undefined);
+  else { $('promo').classList.add('hidden'); drawBoard(); }
 }
 
 // Returns true if a move was played. "dropped" means the piece was dragged there, so don't slide it again.
@@ -1663,14 +1666,30 @@ async function playMove(from, to, promo, dropped) {
   connect();
 }
 
-function askPromotion(from, to) {
+// The picker opens on touch-down, so the same tap would land on it and close it. Only a new press counts.
+let promoPressed = false;
+$('promo').addEventListener('pointerdown', () => promoPressed = true);
+$('promo').addEventListener('click', e => { if (!promoPressed && e.detail) e.stopPropagation(); }, true);
+
+// A move arriving closes the picker, unless you are choosing the piece for a pre-move.
+function closePromoAfterMove(fresh) {
+  if (fresh || !$('promo').dataset.early) $('promo').classList.add('hidden');
+}
+
+function askPromotion(from, to, early) {
+  promoPressed = false;
+  $('promo').dataset.early = early ? '1' : '';
   const box = $('promo').firstElementChild;
   box.innerHTML = '';
   for (const promo of 'qrbn') {
     const b = document.createElement('button');
     b.setAttribute('aria-label', ROLE[promo]);
     b.appendChild(piece(view.you === 'w' ? promo.toUpperCase() : promo));
-    b.onclick = () => { $('promo').classList.add('hidden'); playMove(from, to, promo); };
+    b.onclick = () => {
+      $('promo').classList.add('hidden');
+      if (premove && premove.from === from && premove.to === to) premove.promo = promo; // kept until your turn
+      else if (myTurn() && legalTo(from, to).length) playMove(from, to, promo);
+    };
     box.appendChild(b);
   }
   $('promo').classList.remove('hidden');
