@@ -452,11 +452,12 @@
   @media (prefers-reduced-motion: reduce) { #queen, .qface, .eyes, #say .ch, #lessonText .ch { animation: none !important; } }
   /* Wide screens: the board fills the height, and the panel beside it is the same height and scales with the screen. */
   @media (min-width: 640px) and (orientation: landscape) {
-    #game { --z: 1; --side: clamp(260px, 36vw, 560px); --board: min(calc(100vh - 20px), calc(100vw - var(--side) - 74px));
-      flex-direction: row; align-items: center; justify-content: center; max-width: none; min-height: 100vh; gap: 20px; padding: 10px; }
+    #game { --z: 1; --side: clamp(260px, 36vw, 560px); --board: min(calc(var(--h, 100vh) - 20px), calc(100vw - var(--side) - 74px));
+      flex-direction: row; align-items: center; justify-content: center; max-width: none; height: var(--h, 100vh); overflow: hidden; gap: 20px; padding: 10px; }
+    body:has(#game:not(.hidden)) { min-height: 0; }
     #boardwrap { order: 0; width: auto; flex: none; }
     #board { flex: none; width: var(--board); height: var(--board); }
-    #side { display: flex; flex-direction: column; flex: none; zoom: var(--z); width: calc(var(--side) / var(--z)); height: calc(var(--board) / var(--z)); min-width: 0; }
+    #side { display: flex; flex-direction: column; flex: none; zoom: var(--z); width: calc(var(--side) / var(--z)); height: calc(var(--board) / var(--z)); min-width: 0; overflow-y: auto; }
     #side > * { order: 0; flex: none; }
     #side > #sheet { flex: 1 1 0; min-height: 0; overflow-y: auto; }
     #side > #coach { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
@@ -2650,6 +2651,21 @@ $('lessonNext').onclick = () => {
   lesson = 0; closeLesson(); queenSay('Well done! You finished every lesson. Now try a game against the computer.');
 };
 setTimeout(() => { if (!toldAt) queenSay(greeting(), true); }, 600);
+
+/* ---- Fit the screen ---- */
+// Phone and tablet browsers report 100vh as taller than what you can see while the address bar shows, so measure it.
+const fitScreen = () => document.documentElement.style.setProperty('--h', window.innerHeight + 'px');
+fitScreen();
+addEventListener('resize', fitScreen);
+addEventListener('orientationchange', () => setTimeout(fitScreen, 300));
+window.visualViewport?.addEventListener('resize', fitScreen);
+// Start a game at the top, not wherever the home page had been scrolled to.
+let gameShown = false;
+new MutationObserver(() => {
+  const shown = !$('game').classList.contains('hidden');
+  if (shown && !gameShown) scrollTo(0, 0);
+  gameShown = shown;
+}).observe($('game'), { attributes: true, attributeFilter: ['class'] });
 
 function go(n) {
   stopPlayback();
